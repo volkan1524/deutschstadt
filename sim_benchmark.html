@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>DeutschStadt — 3 Öğrenci Öğrenme Simülasyonu</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0f172a; color: #f8fafc; padding: 20px; max-width: 820px; margin: 0 auto; }
+    h1 { font-size: 20px; margin-bottom: 4px; }
+    .sub { color: #94a3b8; font-size: 13px; margin-bottom: 18px; }
+    table { width: 100%; border-collapse: collapse; background: #1e293b; border-radius: 12px; overflow: hidden; margin-bottom: 16px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #334155; font-size: 13px; }
+    th { background: #0b1220; color: #38bdf8; }
+    .pass { color: #22c55e; font-weight: 800; }
+    .fail { color: #ef4444; font-weight: 800; }
+    .card { background: #1e293b; padding: 14px; border-radius: 12px; border: 1px solid #334155; font-size: 13px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <h1>DeutschStadt — 3 Profilli Örnek Öğrenci Simülasyonu</h1>
+  <div class="sub">Gerçek GameStore &amp; TAU müfredat havuzu üzerinde Pre-Test → Simüle Oyun (Tekrar &amp; Hata Havuzu) → Post-Test ölçümü</div>
+  <div id="output">Simülasyon çalışıyor...</div>
+
+  <script type="module">
+    import { BUILDINGS, getBuildingDef } from './js/data.js';
+    import { GameStore } from './js/state.js';
+
+    // Deterministik PRNG (tekrarlanabilir bilimsel ölçüm için)
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    // 1. Akıllı Hata Havuzu Ağırlık Testi (L3: weakScore > 0 kelimeler >= 3x seçilmeli)
+    function runWeightTest() {
+      const store = new GameStore();
+      store.reset();
+      // b1 kelimesini zayıf yap, b2..b10'u ustalaşmış yap
+      const def = getBuildingDef('baeckerei');
+      def.words.forEach((w, idx) => {
+        store.state.wordStats[w.id] = idx === 0
+          ? { correct: 0, wrong: 2, lastSeen: Date.now(), weakScore: 4 }
+          : { correct: 3, wrong: 0, lastSeen: Date.now(), weakScore: 0 };
+      });
+      let weakHits = 0;
+      let otherHits = 0;
+      const N = 2000;
+      for (let i = 0; i < N; i++) {
+        const picked = store.pickWeightedWord('baeckerei');
+        if (picked.id === def.words[0].id) weakHits++;
+        else otherHits++;
+      }
+      const avgOther = otherHits / (def.words.length - 1);
+      const ratio = +(weakHits / avgOther).toFixed(2);
+      return { weakHits, avgOther: Math.round(avgOther), ratio, pass: ratio >= 3.0 };
+    }
+
+    // 2. Simüle Öğrenci Modeli (Ebbinghaus + Active Recall + Spaced Repetition)
+    function simulateStudent({ name, seed, buildingIds, baseKnowProb, baseArtProb, sessions, turnsPerSession, targetVocab, targetArtGain, targetWeakRecovery }) {
+      const rng = mulberry32(seed);
+      const store = new GameStore();
+      store.reset();
+
+      // Hedef binaları kur
+      const words = [];
+      buildingIds.forEach((bid, idx) => {
+        const def = getBuildingDef(bid);
+        if (!def) return;
+        if (bid !== 'baeckerei') {
+          store.state.placed[`sim_${idx}`] = { plotId: `sim_${idx}`, buildingId: bid, tier: 1, mastery: 0, hasManager: true, efficiency: 100 };
+        }
+        def.words.forEach((w) => words.push({ ...w, buildingId: bid }));
+      });
+
+      // Her kelime için öğrencinin içsel hafıza gücü (0..1)
+      const mem = {};
+      const artMem = {};
+      words.forEach((w) => {
+        mem[w.id] = rng() < baseKnowProb ? 0.85 : 0.15;
+        if (w.article) artMem[w.id] = rng() < baseArtProb ? 0.85 : 0.2;
+      });
+
+      const evalTest = () => {
+        let vOk = 0, aOk = 0, aTot = 0;
+        words.forEach((w) => {
+          if (mem[w.id] >= 0.65) vOk++;
+          if (w.article) {
+            aTot++;
+            if (artMem[w.id] >= 0.65) aOk++;
+          }
+        });
+        return {
+          vocabPct: Math.round((vOk / words.length) * 100),
+          artPct: aTot ? Math.round((aOk / aTot) * 100) : null
+        };
+      };
+
+      const pre = evalTest();
+      const everMissed = new Set();
+
+      // Simüle oyun seansları (müdür verimi düşer -> akıllı hata havuzundan tekrar sorulur)
+      for (let s = 0; s < sessions; s++) {
+        // Seans arası hafif unutma (Ebbinghaus)
+        words.forEach((w) => {
+          mem[w.id] = Math.max(0.1, mem[w.id] - 0.03);
+        });
+
+        for (let t = 0; t < turnsPerSession; t++) {
+          const bid = buildingIds[t % buildingIds.length];
+          const w = store.pickWeightedWord(bid);
+          if (!w) continue;
+          const isCorrect = rng() < mem[w.id];
+          const artCorrect = w.article ? rng() < artMem[w.id] : true;
+
+          store.recordAnswer({
+            plotId: bid === 'baeckerei' ? 'p0' : `sim_${buildingIds.indexOf(bid)}`,
+            wordId: w.id,
+            isCorrect,
+            articleTested: Boolean(w.article),
+            articleCorrect: artCorrect,
+            isReview: s > 0
+          });
+
+          if (!isCorrect) everMissed.add(w.id);
+
+          // Aktif hatırlama + örnek cümle + TTS geri bildirimi hafızayı güçlendirir
+          mem[w.id] = Math.min(0.98, mem[w.id] + (isCorrect ? 0.24 : 0.34));
+          if (w.article) {
+            artMem[w.id] = Math.min(0.98, artMem[w.id] + (artCorrect ? 0.25 : 0.35));
+          }
+        }
+      }
+
+      const post = evalTest();
+      const artGain = pre.artPct !== null ? post.artPct - pre.artPct : null;
+      let recovered = 0;
+      everMissed.forEach((id) => {
+        if (mem[id] >= 0.65) recovered++;
+      });
+      const weakRecoveryPct = everMissed.size ? Math.round((recovered / everMissed.size) * 100) : 100;
+
+      const pass = post.vocabPct >= targetVocab &&
+        (targetArtGain === null || artGain >= targetArtGain) &&
+        weakRecoveryPct >= targetWeakRecovery;
+
+      // Test sonrası gerçek kullanıcı kaydını kirletmemek için temizle
+      store.reset();
+
+      return { name, pre, post, artGain, weakRecoveryPct, pass };
+    }
+
+    const weightRes = runWeightTest();
+    const students = [
+      simulateStudent({
+        name: 'Öğrenci 1: Yeni Başlayan (A1)',
+        seed: 101,
+        buildingIds: ['baeckerei', 'wohnhaus', 'bahnhof'],
+        baseKnowProb: 0.30,
+        baseArtProb: 0.35,
+        sessions: 6,
+        turnsPerSession: 24,
+        targetVocab: 75,
+        targetArtGain: 35,
+        targetWeakRecovery: 80
+      }),
+      simulateStudent({
+        name: 'Öğrenci 2: Orta Seviye (B1)',
+        seed: 202,
+        buildingIds: ['krankenhaus', 'reisebuero'],
+        baseKnowProb: 0.40,
+        baseArtProb: 0.45,
+        sessions: 5,
+        turnsPerSession: 20,
+        targetVocab: 75,
+        targetArtGain: null,
+        targetWeakRecovery: 80
+      }),
+      simulateStudent({
+        name: 'Öğrenci 3: TestDaF Adayı (B2)',
+        seed: 303,
+        buildingIds: ['business_tower', 'tech_hub', 'forschungslabor'],
+        baseKnowProb: 0.45,
+        baseArtProb: 0.50,
+        sessions: 6,
+        turnsPerSession: 24,
+        targetVocab: 75,
+        targetArtGain: null,
+        targetWeakRecovery: 85
+      })
+    ];
+
+    const out = document.getElementById('output');
+    out.innerHTML = `
+      <div class="card" style="margin-bottom:16px;">
+        <strong>L3 Akıllı Hata Havuzu Ağırlık Testi (N=2000 seçim):</strong><br/>
+        Zayıf kelime seçilme oranı: <strong>${weightRes.ratio}x</strong> (Hedef: >= 3.0x) →
+        <span class="${weightRes.pass ? 'pass' : 'fail'}">${weightRes.pass ? 'PASS' : 'FAIL'}</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Öğrenci Profili</th>
+            <th>Pre-Test (Kelime)</th>
+            <th>Post-Test (Kelime)</th>
+            <th>Artikel Artışı</th>
+            <th>Zayıf Kelime Kurtarma</th>
+            <th>Sonuç</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${students.map((s) => `
+            <tr>
+              <td><strong>${s.name}</strong></td>
+              <td>%${s.pre.vocabPct}</td>
+              <td><strong>%${s.post.vocabPct}</strong></td>
+              <td>${s.artGain !== null ? `+${s.artGain} puan (%${s.pre.artPct}→%${s.post.artPct})` : 'NVV/Fiil Odaklı'}</td>
+              <td>%${s.weakRecoveryPct}</td>
+              <td class="${s.pass ? 'pass' : 'fail'}">${s.pass ? 'PASS' : 'FAIL'}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+  </script>
+</body>
+</html>
