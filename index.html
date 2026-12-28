@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DeutschStadt" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>DeutschStadt — Almanca Şehir Kurma & Tycoon</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Fullscreen 2.5D Isometric City Canvas -->
+    <canvas id="city-canvas" aria-label="DeutschStadt 2.5D İzometrik Şehir Haritası"></canvas>
+
+    <!-- Top Glassmorphism HUD -->
+    <header class="hud-top">
+      <div class="hud-brand">
+        <div class="brand-badge">DS</div>
+        <div class="hud-stats">
+          <div class="stat-pill money-pill" title="Toplam Bakiye">
+            <span class="stat-icon">€</span>
+            <span id="hud-money" class="stat-val">250</span>
+            <span id="hud-rate" class="stat-sub">+0/sn</span>
+          </div>
+          <div class="stat-pill level-pill" title="Almanca Seviyesi">
+            <span id="hud-level" class="level-tag">A1</span>
+            <span id="hud-words" class="stat-sub">0 kelime</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <div id="boost-pill" class="boost-pill hidden">⚡ 2x <span id="boost-timer">60s</span></div>
+        <button id="btn-sound" class="icon-btn" title="Ses Aç/Kapat" aria-label="Ses">🔊</button>
+        <button id="btn-stats" class="icon-btn" title="Öğrenme İstatistikleri" aria-label="İstatistikler">📊</button>
+      </div>
+    </header>
+
+    <!-- Zoom Controls (Right Side) -->
+    <div class="zoom-controls">
+      <button id="btn-zoom-in" class="icon-btn" title="Yakınlaştır" aria-label="Yakınlaştır">+</button>
+      <button id="btn-zoom-out" class="icon-btn" title="Uzaklaştır" aria-label="Uzaklaştır">−</button>
+      <button id="btn-center" class="icon-btn" title="Şehri Ortala" aria-label="Ortala">⌖</button>
+    </div>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- Bottom Glassmorphism Navigation Bar -->
+    <nav class="hud-bottom">
+      <button id="nav-build" class="nav-btn primary-nav">
+        <span class="nav-ic">🏗️</span>
+        <span>İnşa Et</span>
+      </button>
+      <button id="nav-quests" class="nav-btn">
+        <span class="nav-ic">🎯</span>
+        <span>Görevler</span>
+        <span id="quest-badge" class="badge-dot hidden">0</span>
+      </button>
+      <button id="nav-hangman" class="nav-btn">
+        <span class="nav-ic">🏛️</span>
+        <span>Adam Asmaca</span>
+      </button>
+      <button id="nav-vocab" class="nav-btn">
+        <span class="nav-ic">📚</span>
+        <span>Hata Defteri</span>
+        <span id="weak-badge" class="badge-dot warn hidden">0</span>
+      </button>
+    </nav>
+
+    <!-- Reusable Bottom Sheet / Modal Overlay -->
+    <div id="modal-backdrop" class="modal-backdrop hidden">
+      <div id="modal-sheet" class="modal-sheet" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <div id="modal-title-wrap">
+            <h2 id="modal-title">Başlık</h2>
+            <p id="modal-subtitle" class="modal-subtitle"></p>
+          </div>
+          <button id="modal-close" class="icon-btn close-btn" aria-label="Kapat">✕</button>
+        </div>
+        <div id="modal-body" class="modal-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
