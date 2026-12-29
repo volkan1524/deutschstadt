@@ -149,6 +149,29 @@ html, body {
   animation: pulse 1.2s infinite;
 }
 
+.pause-banner {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--glass-strong);
+  border: 1px solid var(--primary);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  font-weight: 700;
+  z-index: 30;
+  white-space: nowrap;
+}
+
+.icon-btn.off {
+  opacity: 0.48;
+}
+
 .icon-btn {
   width: 44px;
   height: 44px;

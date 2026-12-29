@@ -1,7 +1,24 @@
-// DeutschStadt — Almanca TTS (de-DE) + Web Audio Efekt Motoru
+// DeutschStadt — Stüdyo Almanca TTS (Gemini 3.8 de-DE WAV) + Dinamik Oyun Müziği (Auto-Ducking) + Web Audio SFX
+
+import { BUILDINGS } from './data.js';
 
 let soundEnabled = true;
+let musicEnabled = true;
 let audioCtx = null;
+
+// Müzik kanalları (kullanıcı audio/city.mp3, audio/quiz.mp3, audio/boost.mp3 ekledikçe otomatik çalar)
+const MUSIC_TRACKS = {
+  city: './audio/city.mp3',
+  quiz: './audio/quiz.mp3',
+  boost: './audio/boost.mp3'
+};
+
+const audioPool = {};
+let bgAudio = null;
+let currentTrackKey = null;
+let baseMusicVolume = 0.34;
+let sfxVolume = 1.0;
+let isDucked = false;
 
 function ensureCtx() {
   if (!soundEnabled) return null;
@@ -27,31 +44,276 @@ export function isSoundEnabled() {
   return soundEnabled;
 }
 
-export function speakGerman(text) {
-  if (!soundEnabled || !text || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+export function setMusicEnabled(val) {
+  musicEnabled = Boolean(val);
+  if (!bgAudio) {
+    if (musicEnabled && currentTrackKey) playMusicTrack(currentTrackKey);
+    return;
+  }
+  if (musicEnabled) {
+    bgAudio.volume = isDucked ? baseMusicVolume * 0.2 : baseMusicVolume;
+    bgAudio.play().catch(() => {});
+  } else {
+    // Sadece durdur — currentTime korunur, başa sarmaz!
+    bgAudio.pause();
+  }
+}
+
+export function isMusicEnabled() {
+  return musicEnabled;
+}
+
+export function getMusicVolume() {
+  return baseMusicVolume;
+}
+
+export function setMusicVolume(v) {
+  baseMusicVolume = Math.max(0, Math.min(1, Number(v)));
+  if (bgAudio) {
+    bgAudio.volume = isDucked ? baseMusicVolume * 0.2 : baseMusicVolume;
+  }
+}
+
+export function getSfxVolume() {
+  return sfxVolume;
+}
+
+export function setSfxVolume(v) {
+  sfxVolume = Math.max(0, Math.min(1, Number(v)));
+}
+
+export function playMusicTrack(trackKey = 'city') {
+  if (typeof Audio === 'undefined') return;
+  const key = MUSIC_TRACKS[trackKey] ? trackKey : 'city';
+
+  if (currentTrackKey === key && bgAudio) {
+    bgAudio.volume = isDucked ? baseMusicVolume * 0.2 : baseMusicVolume;
+    if (musicEnabled && bgAudio.paused) bgAudio.play().catch(() => {});
+    return;
+  }
+
+  try {
+    if (bgAudio) {
+      // Eski parçayı başa sarmadan olduğu saniyede beklet
+      bgAudio.pause();
+    }
+    currentTrackKey = key;
+    if (!audioPool[key]) {
+      const a = new Audio(MUSIC_TRACKS[key]);
+      a.loop = true;
+      a.preload = 'auto';
+      a.onerror = () => {
+        if (key !== 'city') {
+          currentTrackKey = null;
+          playMusicTrack('city');
+        }
+      };
+      audioPool[key] = a;
+    }
+    bgAudio = audioPool[key];
+    bgAudio.volume = isDucked ? baseMusicVolume * 0.2 : baseMusicVolume;
+    if (musicEnabled) {
+      bgAudio.play().catch(() => {
+        // iOS/tarayıcı ilk kullanıcı dokunuşunu bekliyor
+      });
+    }
+  } catch {
+    // sessizce geç
+  }
+}
+
+export function pauseMusic() {
+  if (bgAudio) bgAudio.pause();
+}
+
+export function resumeMusic() {
+  if (bgAudio && musicEnabled) {
+    bgAudio.play().catch(() => {});
+  } else if (!bgAudio && musicEnabled) {
+    playMusicTrack(currentTrackKey || 'city');
+  }
+}
+
+function duckMusic(active) {
+  isDucked = active;
+  if (bgAudio) {
+    bgAudio.volume = active ? baseMusicVolume * 0.2 : baseMusicVolume;
+  }
+}
+
+let cachedGermanVoice = null;
+let ttsAudio = null;
+const ttsWordLookup = new Map();
+
+function buildTtsLookup() {
+  if (ttsWordLookup.size > 0) return;
+  ttsWordLookup.set('willkommen in deutschstadt!', 'welcome');
+  BUILDINGS.forEach((b) => {
+    (b.words || []).forEach((w) => {
+      const clean = (w.german || '').replace(/\s*\(.*?\)/g, '').trim().toLowerCase();
+      if (!clean) return;
+      ttsWordLookup.set(clean, w.id);
+      if (w.article) {
+        ttsWordLookup.set(`${w.article.toLowerCase()} ${clean}`, w.id);
+      }
+    });
+  });
+}
+
+function pickBestGermanVoice() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const deVoices = voices.filter((v) => {
+    const lang = (v.lang || '').toLowerCase().replace('_', '-');
+    const name = (v.name || '').toLowerCase();
+    return lang === 'de' || lang.startsWith('de-') || name.includes('german') || name.includes('deutsch');
+  });
+  if (!deVoices.length) return null;
+
+  const scoreVoice = (v) => {
+    const lang = (v.lang || '').toLowerCase().replace('_', '-');
+    const name = (v.name || '').toLowerCase();
+    let s = 0;
+    if (lang === 'de-de') s += 20;
+    else if (lang.startsWith('de')) s += 10;
+    if (name.includes('natural') || name.includes('neural') || name.includes('online')) s += 18;
+    if (name.includes('google deutsch')) s += 16;
+    if (name.includes('anna') || name.includes('katja') || name.includes('conrad') || name.includes('amala') || name.includes('helena')) s += 12;
+    if (!v.localService) s += 4;
+    return s;
+  };
+
+  deVoices.sort((a, b) => scoreVoice(b) - scoreVoice(a));
+  cachedGermanVoice = deVoices[0];
+  return cachedGermanVoice;
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  pickBestGermanVoice();
+  window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+    pickBestGermanVoice();
+  });
+}
+
+export function getActiveGermanVoiceLabel() {
+  return 'Stüdyo Almanca TTS (Gemini 3.8 · de-DE)';
+}
+
+function speakWithBrowserGermanVoice(clean) {
+  const deVoice = cachedGermanVoice || pickBestGermanVoice();
+  if (!deVoice || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'de-DE';
-    utter.rate = 0.92;
-    const voices = window.speechSynthesis.getVoices();
-    const deVoice = voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
-    if (deVoice) utter.voice = deVoice;
+    const utter = new SpeechSynthesisUtterance(clean);
+    utter.voice = deVoice;
+    utter.lang = deVoice.lang || 'de-DE';
+    utter.rate = 0.9;
+    utter.volume = Math.max(0, Math.min(1, sfxVolume));
+    utter.onstart = () => duckMusic(true);
+    utter.onend = () => duckMusic(false);
+    utter.onerror = () => duckMusic(false);
     window.speechSynthesis.speak(utter);
   } catch {
-    // Sessizce geç (tarayıcı izin vermezse oyunu durdurma)
+    duckMusic(false);
   }
+}
+
+let packIndexPromise = null;
+const packBufferPromises = {};
+const blobUrlCache = new Map();
+
+function loadPackIndex() {
+  if (!packIndexPromise) {
+    packIndexPromise = fetch('./audio/packs/index.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+  }
+  return packIndexPromise;
+}
+
+function loadLevelPack(level) {
+  if (!packBufferPromises[level]) {
+    packBufferPromises[level] = fetch(`./audio/packs/${level}.bin`)
+      .then((r) => (r.ok ? r.arrayBuffer() : null))
+      .catch(() => null);
+  }
+  return packBufferPromises[level];
+}
+
+async function resolveWordAudioUrl(wordId, bare) {
+  const key = bare ? `${wordId}_bare` : wordId;
+  if (blobUrlCache.has(key)) return blobUrlCache.get(key);
+
+  const idx = await loadPackIndex();
+  const entry = idx && (idx[key] || idx[wordId]);
+  if (entry) {
+    const [level, offset, length] = entry;
+    const buf = await loadLevelPack(level);
+    if (buf) {
+      const slice = buf.slice(offset, offset + length);
+      const url = URL.createObjectURL(new Blob([slice], { type: 'audio/wav' }));
+      blobUrlCache.set(key, url);
+      return url;
+    }
+  }
+  return `./audio/${bare ? 'tts_bare' : 'tts'}/${wordId}.wav`;
+}
+
+// İlk seviyeyi (A1) sessizce önceden ısıt
+if (typeof window !== 'undefined') {
+  setTimeout(() => {
+    loadPackIndex();
+    loadLevelPack('A1');
+  }, 1500);
+}
+
+export function speakGerman(text, explicitId = null, { bare = false } = {}) {
+  if (!soundEnabled || sfxVolume <= 0 || !text || typeof window === 'undefined') return;
+  const clean = text.replace(/\s*\(.*?\)/g, '').trim();
+  if (!clean) return;
+
+  buildTtsLookup();
+  const wordId = explicitId || ttsWordLookup.get(clean.toLowerCase()) || null;
+
+  if (wordId) {
+    resolveWordAudioUrl(wordId, bare).then((url) => {
+      try {
+        if (ttsAudio) {
+          ttsAudio.pause();
+          ttsAudio = null;
+        }
+        const a = new Audio(url);
+        a.volume = Math.max(0, Math.min(1, sfxVolume));
+        ttsAudio = a;
+        duckMusic(true);
+        a.onended = () => duckMusic(false);
+        a.onerror = () => {
+          duckMusic(false);
+          speakWithBrowserGermanVoice(clean);
+        };
+        a.play().catch(() => {
+          duckMusic(false);
+        });
+      } catch {
+        duckMusic(false);
+      }
+    });
+    return;
+  }
+
+  speakWithBrowserGermanVoice(clean);
 }
 
 function playTone(freq, duration = 0.12, type = 'sine', gainVal = 0.08, delay = 0) {
   const ctx = ensureCtx();
-  if (!ctx) return;
+  if (!ctx || sfxVolume <= 0) return;
   try {
+    const scaledGain = Math.max(0.001, gainVal * sfxVolume);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
-    gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+    gain.gain.setValueAtTime(scaledGain, ctx.currentTime + delay);
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);

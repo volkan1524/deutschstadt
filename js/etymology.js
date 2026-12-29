@@ -17,8 +17,21 @@ const CURATED_ETYMOLOGY = {
   Obst: 'Eski Yüksek Almanca "obaz" (ek yemek / ana yemeğin yanında yenen meyve) kökünden gelir.',
   Kaffee: 'Arapça "qahwa" → Osmanlı Türkçesi "kahve" → İtalyanca "caffè" yoluyla Almancaya geçmiştir.',
   Rechnung: '"rechnen" (hesaplamak) + "-ung" isim eki → "hesap / fatura". "-ung" ile biten tüm isimler "die" alır.',
-  backen: 'Hint-Avrupa "*bʰōg-" (ısıtmak, kızartmak) kökünden gelir; İngilizce "bake" ile aynı köktür.',
+  backen: 'Hint-Avrupa "*bhog-" (ısıtmak, kızartmak) kökünden gelir; İngilizce "bake" ile aynı köktür.',
   bestellen: '"be-" ön eki + "stellen" (koymak/düzenlemek) → bir şeyi kendisi için ayırtmak / sipariş vermek.',
+  Tee: 'Çince (Min Nan lehçesi) "tê" kelimesinden Hollandalı denizciler yoluyla Avrupa dillerine geçmiştir.',
+  Ei: 'Ortak Hint-Avrupa kökü "*ōwyóm" (yumurta) → Eski Almanca "ei", İngilizce "egg" ile akrabadır.',
+  Fisch: 'Cermen kökü "*fiskaz" (balık) → İngilizce "fish" ve Latince "piscis" ile aynı Hint-Avrupa kökünden gelir.',
+  Wasser: 'Hint-Avrupa "*wódr̥" (su) kökünden gelir; İngilizce "water" ile doğrudan akrabadır.',
+  Fleisch: 'Eski Yüksek Almanca "fleisk" (et, kesilmiş parça) kökünden gelir; İngilizce "flesh" ile aynı köktür.',
+  Salz: 'Hint-Avrupa "*sāl-" (tuz) kökünden gelir; İngilizce "salt" ve Latince "sal" (salata/maaş=salary) ile akrabadır.',
+  Zucker: 'Sanskritçe "śarkarā" → Arapça "sukkar" → İtalyanca "zucchero" yoluyla Almancaya geçmiştir (Türkçe "şeker" ile aynı kök).',
+  Butter: 'Yunanca "boutyron" (inek peyniri) → Latince "butyrum" → Eski Almanca "butera" üzerinden gelmiştir.',
+  hungrig: '"Hunger" (açlık) + "-ig" (sıfat yapım eki) → "aç". İngilizce "hungry" ile aynı Cermen köküdür.',
+  Zimmer: 'Eski Almanca "zimbar" (yapı kerestesi, İngilizce "timber") → keresteden yapılmış bölme / oda.',
+  Küche: 'Latince "coquina" (pişirme yeri, kochen fiiliyle akraba) kelimesinden Eski Almancaya geçmiştir; İngilizce "kitchen" ile aynı köktür.',
+  Balkon: 'İtalyanca "balcone" (ahşap kirişli çıkma; eski Cermen "Balken"=kiriş kelimesinden türemiştir) yoluyla Almancaya dönmüştür.',
+  Miete: 'Eski Yüksek Almanca "mieta" (karşılık/ücret) kökünden gelir → "kira".',
 
   // A1 Wohnhaus
   Wohnung: '"wohnen" (yaşamak/oturmak) + "-ung" eki → "yaşanılan yer / daire". "-ung" nedeniyle artikeli "die".',
@@ -89,6 +102,29 @@ const CURATED_ETYMOLOGY = {
   Wissenschaft: '"wissen" (bilmek) + "-schaft" (alan/bütünlük eki) → "bilgi bütünü / bilim".',
 
   // B1 Stripclub / Nachtleben & Reeperbahn
+  // A2 Sportstadion & Einkaufszentrum (Netzwerk Neu A2)
+  Sportverein: '"Sport" + "Verein" (birlik/dernek, "ein"=bir kökünden) → "spor kulübü".',
+  Mannschaft: '"Mann" (kişi/insan) + "-schaft" (topluluk eki) → "ekip / takım". "-schaft" alan tüm isimler "die" alır.',
+  Wettkampf: '"Wette" (iddia/yarış) + "Kampf" (mücadele) → "müsabaka / yarışma".',
+  Zuschauer: '"zu-" (yönelme) + "schauen" (bakmak/izlemek) + "-er" → "izleyen kişi / seyirci".',
+  Niederlage: '"nieder" (aşağı) + "Lage" (düşme/konum, liegen fiilinden) → "yere düşme / yenilgi".',
+  Schwimmbad: '"schwimmen" (yüzmek) + "Bad" (banyo/havuz) → "yüzme havuzu".',
+  Schläger: '"schlagen" (vurmak) + "-er" (alet eki) → "topa vurma aleti / raket".',
+  Ausflug: '"aus-" (dışarı) + "Flug" (uçuş, fliegen fiilinden) → "kısa süreli dışarı çıkma / günübirlik gezi".',
+  Freizeit: '"frei" (serbest/boş) + "Zeit" (zaman) → "boş zaman".',
+  Einkaufszentrum: '"Einkauf" (alışveriş) + "Zentrum" (merkez, Lat. centrum) → "alışveriş merkezi".',
+  Angebot: '"an-" + "bieten" (sunmak) fiilinin gövdesinden → "sunulan fırsat / kampanya / teklif".',
+  Rabatt: 'İtalyanca "rabatto" (fiyattan aşağı indirme, abbatere) → "indirim".',
+  Kassenzettel: '"Kasse" (kasa, İt. cassa) + "Zettel" (küçük kâğıt/fiş) → "alışveriş fişi".',
+  Überweisung: '"über-" (karşıya) + "weisen" (yönlendirmek) + "-ung" → "parayı karşı hesaba yönlendirme / havale".',
+  Geldautomat: '"Geld" (para) + "Automat" (otomatik makine, Yunanca automatos) → "bankamatik / ATM".',
+  umtauschen: '"um-" (değiştirme) + "tauschen" (takas etmek) → "ürünü değiştirmek".',
+  Bargeld: '"bar" (açık/hazır/çıplak) + "Geld" (para) → "elle tutulan hazır para / nakit".',
+  Bildschirm: '"Bild" (görüntü) + "Schirm" (perde/siper) → "görüntü perdesi / ekran".',
+  Flohmarkt: '"Floh" (pire) + "Markt" (pazar) → Fransızca "marché aux puces" çevirisinden "bit pazarı".',
+  kostenlos: '"Kosten" (masraf/ücret) + "-los" (-sız/-siz eki) → "ücretsiz".',
+  ausverkauft: '"aus-" (tükenene kadar) + "verkauft" (satılmış) → "stokta kalmamış / tükenmiş".',
+  herunterladen: '"herunter" (aşağıya doğru) + "laden" (yüklemek) → "bilgisayara/telefona indirmek (download)".',
   Nachtleben: '"Nacht" (gece) + "Leben" (hayat) → "gece hayatı".',
   Türsteher: '"Tür" (kapı) + "stehen" (durmak) + "-er" → "kapıda duran görevli / bouncer".',
   Trinkgeld: '"trinken" (içmek) + "Geld" (para) → eskiden hizmet edene bir içecek ısmarlama parası ("bahşiş").',
@@ -200,8 +236,150 @@ export function getLevelGuidance(word, userLevel = 'A1') {
     }
     return `A1 İpucu: Günlük kısa cümlelerde bu kelimeyi özne + fiil sırasıyla sesli kurmaya çalış.`;
   }
+  if (userLevel === 'A2') {
+    return `A2 İpucu: Günlük deneyimlerini anlatırken bu kelimeyi Perfekt (geçmiş zaman) ve "weil / dass" yan cümleleriyle birlikte kullanmaya çalış.`;
+  }
   if (userLevel === 'B1') {
     return `B1 İpucu: Konuşma ve yazmada (Stufenprüfung) bu ifadeyi "weil / obwohl / deshalb" gibi bağlaçlarla yan cümle içinde kullanabilirsin.`;
   }
   return `B2/TestDaF İpucu: Sınavda (SA/MA) tekdüze basit kelimeler yerine bu ifadeyi kullanmak dil puanını (Wortschatz) doğrudan yükseltir.`;
+}
+
+// Almanca Fiil Zamanları (Präteritum & Perfekt) — Güçlü/Düzensiz/sein-yardımcılı Fiiller + Akıllı Düzenli Çekim
+const CURATED_VERB_FORMS = {
+  backen: { prat: 'buk / backte', perf: 'hat gebacken' },
+  aufschließen: { prat: 'schloss auf', perf: 'hat aufgeschlossen' },
+  ausschlafen: { prat: 'schlief aus', perf: 'hat ausgeschlafen' },
+  umziehen: { prat: 'zog um', perf: 'ist umgezogen' },
+  einsteigen: { prat: 'stieg ein', perf: 'ist eingestiegen' },
+  umsteigen: { prat: 'stieg um', perf: 'ist umgestiegen' },
+  aussteigen: { prat: 'stieg aus', perf: 'ist ausgestiegen' },
+  abfahren: { prat: 'fuhr ab', perf: 'ist abgefahren' },
+  geschehen: { prat: 'geschah', perf: 'ist geschehen' },
+  vorschlagen: { prat: 'schlug vor', perf: 'hat vorgeschlagen' },
+  empfehlen: { prat: 'empfahl', perf: 'hat empfohlen' },
+  verstehen: { prat: 'verstand', perf: 'hat verstanden' },
+  gewinnen: { prat: 'gewann', perf: 'hat gewonnen' },
+  verlieren: { prat: 'verlor', perf: 'hat verloren' },
+  schwimmen: { prat: 'schwamm', perf: 'ist geschwommen' },
+  laufen: { prat: 'lief', perf: 'ist gelaufen' },
+  springen: { prat: 'sprang', perf: 'ist gesprungen' },
+  klettern: { prat: 'kletterte', perf: 'ist geklettert' },
+  zurückgeben: { prat: 'gab zurück', perf: 'hat zurückgegeben' },
+  überweisen: { prat: 'überwies', perf: 'hat überwiesen' },
+  abheben: { prat: 'hob ab', perf: 'hat abgehoben' },
+  herunterladen: { prat: 'lud herunter', perf: 'hat heruntergeladen' },
+  verschreiben: { prat: 'verschrieb', perf: 'hat verschrieben' },
+  leiden: { prat: 'litt', perf: 'hat gelitten' },
+  verlaufen: { prat: 'verlief sich', perf: 'hat sich verlaufen' },
+  teilnehmen: { prat: 'nahm teil', perf: 'hat teilgenommen' },
+  vergleichen: { prat: 'verglich', perf: 'hat verglichen' },
+  bewerben: { prat: 'bewarb sich', perf: 'hat sich beworben' },
+  vermeiden: { prat: 'vermied', perf: 'hat vermieden' },
+  anstoßen: { prat: 'stieß an', perf: 'hat angestoßen' },
+  reinlassen: { prat: 'ließ rein', perf: 'hat reingelassen' },
+  entscheiden: { prat: 'entschied', perf: 'hat entschieden' },
+  beitragen: { prat: 'trug bei', perf: 'hat beigetragen' },
+  abhängen: { prat: 'hing ab', perf: 'hat abgehangen' },
+  bestehen: { prat: 'bestand', perf: 'hat bestanden' },
+  beginnen: { prat: 'begann', perf: 'hat begonnen' },
+  finden: { prat: 'fand', perf: 'hat gefunden' },
+  sprechen: { prat: 'sprach', perf: 'hat gesprochen' },
+  denken: { prat: 'dachte', perf: 'hat gedacht' },
+  wissen: { prat: 'wusste', perf: 'hat gewusst' },
+  helfen: { prat: 'half', perf: 'hat geholfen' },
+  bitten: { prat: 'bat', perf: 'hat gebeten' },
+  halten: { prat: 'hielt', perf: 'hat gehalten' },
+  ziehen: { prat: 'zog', perf: 'hat gezogen' },
+  treffen: { prat: 'traf', perf: 'hat getroffen' },
+  nehmen: { prat: 'nahm', perf: 'hat genommen' },
+  geben: { prat: 'gab', perf: 'hat gegeben' },
+  kommen: { prat: 'kam', perf: 'ist gekommen' },
+  gehen: { prat: 'ging', perf: 'ist gegangen' },
+  bleiben: { prat: 'blieb', perf: 'ist geblieben' },
+  fahren: { prat: 'fuhr', perf: 'ist gefahren' },
+  fliegen: { prat: 'flog', perf: 'ist geflogen' },
+  schreiben: { prat: 'schrieb', perf: 'hat geschrieben' },
+  lesen: { prat: 'las', perf: 'hat gelesen' },
+  sehen: { prat: 'sah', perf: 'hat gesehen' },
+  essen: { prat: 'aß', perf: 'hat gegessen' },
+  trinken: { prat: 'trank', perf: 'hat getrunken' },
+  schlafen: { prat: 'schlief', perf: 'hat geschlafen' },
+  tragen: { prat: 'trug', perf: 'hat getragen' },
+  stehen: { prat: 'stand', perf: 'hat gestanden' },
+  liegen: { prat: 'lag', perf: 'hat gelegen' },
+  sitzen: { prat: 'saß', perf: 'hat gesessen' },
+  streiten: { prat: 'stritt', perf: 'hat gestritten' },
+  wenden: { prat: 'wandte / wendete', perf: 'hat gewandt / gewendet' },
+  erkennen: { prat: 'erkannte', perf: 'hat erkannt' },
+  verbringen: { prat: 'verbrachte', perf: 'hat verbracht' },
+  einladen: { prat: 'lud ein', perf: 'hat eingeladen' }
+};
+
+const SEPARABLE_PFX = [
+  'zurück', 'herunter', 'zusammen', 'weiter', 'wieder', 'vorbei', 'teil',
+  'auf', 'aus', 'ein', 'mit', 'vor', 'weg', 'ab', 'an', 'um', 'zu', 'bei', 'rein', 'fest'
+];
+const INSEPARABLE_PFX = ['be', 'emp', 'ent', 'er', 'ge', 'miss', 'ver', 'zer', 'über', 'unter', 'wieder'];
+
+export function getVerbForms(word) {
+  if (!word || !['verb', 'reflexive', 'prep_verb'].includes(word.type)) return null;
+  const raw = (word.german || '').replace(/\s*\(.*?\)/g, '').trim();
+  if (!raw) return null;
+
+  const isReflexive = raw.startsWith('sich ');
+  const withoutSich = isReflexive ? raw.slice(5).trim() : raw;
+  // İlk kelime fiilin kendisidir (edatlı fiillerde: "achten auf" -> "achten")
+  const verb = withoutSich.split(/\s+/)[0].toLowerCase();
+  if (!verb || verb.length < 3) return null;
+
+  if (CURATED_VERB_FORMS[verb]) {
+    const f = CURATED_VERB_FORMS[verb];
+    // Reflexive ise ve tabloda zaten "sich" yoksa ekle
+    if (isReflexive && !f.prat.includes('sich')) {
+      return { prat: `${f.prat} sich`, perf: f.perf.replace(/^(hat|ist)\s+/, '$1 sich ') };
+    }
+    return f;
+  }
+
+  // Düzenli (zayıf / schwach) fiil morfolojik çekimi
+  const refl = isReflexive ? ' sich' : '';
+  const isIeren = verb.endsWith('ieren');
+  const stem = verb.endsWith('en') ? verb.slice(0, -2) : verb.endsWith('n') ? verb.slice(0, -1) : verb;
+  const needsE = /(t|d|chn|ffn|tm|gn)$/.test(stem);
+  const tEnd = needsE ? 'et' : 't';
+  const teEnd = needsE ? 'ete' : 'te';
+
+  // 1. Ayrılmaz ön ekler (be-, ver-, er-, ent-, emp-, ge-, zer-, über-, unter-) veya -ieren
+  if (isIeren || INSEPARABLE_PFX.some((p) => verb.startsWith(p) && verb.length > p.length + 3 && p !== 'wieder')) {
+    return {
+      prat: `${stem}${teEnd}${refl}`,
+      perf: `hat${refl} ${stem}${tEnd}`
+    };
+  }
+  if (verb === 'wiederholen') {
+    return { prat: 'wiederholte', perf: 'hat wiederholt' };
+  }
+
+  // 2. Ayrılabilen ön ekler (auf-, aus-, ein-, ab-, an-, mit-, vor-, um-, zurück-, ...)
+  for (const p of SEPARABLE_PFX) {
+    if (verb.startsWith(p) && verb.length > p.length + 3) {
+      const rest = verb.slice(p.length);
+      const rStem = rest.endsWith('en') ? rest.slice(0, -2) : rest.slice(0, -1);
+      const rNeedsE = /(t|d|chn|ffn|tm|gn)$/.test(rStem);
+      const rT = rNeedsE ? 'et' : 't';
+      const rTe = rNeedsE ? 'ete' : 'te';
+      const pp = rest.endsWith('ieren') ? `${p}${rStem}${rT}` : `${p}ge${rStem}${rT}`;
+      return {
+        prat: `${rStem}${rTe}${refl} ${p}`,
+        perf: `hat${refl} ${pp}`
+      };
+    }
+  }
+
+  // 3. Standart düzenli fiil (ör. kaufen -> kaufte, hat gekauft)
+  return {
+    prat: `${stem}${teEnd}${refl}`,
+    perf: `hat${refl} ge${stem}${tEnd}`
+  };
 }

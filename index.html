@@ -37,10 +37,17 @@
 
       <div class="hud-actions">
         <div id="boost-pill" class="boost-pill hidden">⚡ 2x <span id="boost-timer">60s</span></div>
-        <button id="btn-sound" class="icon-btn" title="Ses Aç/Kapat" aria-label="Ses">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Oyunu Duraklat" aria-label="Duraklat">⏸</button>
+        <button id="btn-sound" class="icon-btn" title="Ses & Müzik Ayarları" aria-label="Ses ve Müzik Ayarları">🔊</button>
         <button id="btn-stats" class="icon-btn" title="Öğrenme İstatistikleri" aria-label="İstatistikler">📊</button>
       </div>
     </header>
+
+    <!-- Pause Banner -->
+    <div id="pause-banner" class="pause-banner hidden">
+      <span>⏸ Oyun Duraklatıldı (Verim &amp; Boost dondu)</span>
+      <button id="btn-resume-inline" class="btn btn-primary" style="min-height:34px; padding:4px 12px; font-size:12px;">▶ Devam Et</button>
+    </div>
 
     <!-- Zoom Controls (Right Side) -->
     <div class="zoom-controls">

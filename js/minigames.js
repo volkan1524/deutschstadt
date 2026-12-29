@@ -1,8 +1,8 @@
 // DeutschStadt — 3 Temel Kelime Mini Oyunu + Her Cevapta Detaylı Öğretici Açıklama + Karışık Seviye Modu
 
-import { ARTICLE_COLORS, BUILDINGS, getAllWords, getBuildingDef } from './data.js';
+import { ARTICLE_COLORS, BUILDINGS, LEVEL_ORDER, getAllWords, getBuildingDef } from './data.js';
 import { SFX, speakGerman } from './audio.js';
-import { getEtymologyExplanation, getLevelGuidance } from './etymology.js';
+import { getEtymologyExplanation, getLevelGuidance, getVerbForms } from './etymology.js';
 
 const TYPE_LABELS = {
   noun: 'İsim (Nomen)',
@@ -45,44 +45,61 @@ function pickWeightedFromList(list, wordStats, usedIds = new Set()) {
 }
 
 export function renderMiniGameSession({ container, store, plotId, mode = 'work', onComplete, onFloating }) {
-  const inst = store.state.placed[plotId];
-  const def = getBuildingDef(inst.buildingId);
+  const isWeakMode = mode === 'weak';
+  const inst = plotId ? store.state.placed[plotId] : null;
+  const def = inst ? getBuildingDef(inst.buildingId) : null;
   const isMixed = mode === 'mixed';
-  const totalRounds = mode === 'review' ? 3 : 4;
+
+  const weakWords = isWeakMode
+    ? store.getWeakWords().map((w) => ({ ...w, sourceBuilding: w.buildingName, sourceTheme: w.level }))
+    : [];
+
+  const totalRounds = isWeakMode
+    ? Math.min(5, Math.max(1, weakWords.length))
+    : mode === 'review' ? 3 : 4;
   let round = 0;
   const usedIdsThisSession = new Set();
   let roundCorrect = 0;
   let totalEarned = 0;
 
   // Karışık modda o binanın seviyesindeki TÜM binaların kelimeleri (binadan bağımsız!)
-  const levelWords = BUILDINGS
-    .filter((b) => b.level === def.level && b.words.length > 0)
-    .flatMap((b) => b.words.map((w) => ({ ...w, sourceBuilding: `${b.article} ${b.name}`, sourceTheme: b.theme })));
+  const levelWords = (!isWeakMode && def)
+    ? BUILDINGS
+        .filter((b) => b.level === def.level && b.words.length > 0)
+        .flatMap((b) => b.words.map((w) => ({ ...w, sourceBuilding: `${b.article} ${b.name}`, sourceTheme: b.theme })))
+    : [];
 
-  const buildingWords = def.words.map((w) => ({
-    ...w,
-    sourceBuilding: `${def.article} ${def.name}`,
-    sourceTheme: def.theme
-  }));
+  const buildingWords = (!isWeakMode && def)
+    ? def.words.map((w) => ({
+        ...w,
+        sourceBuilding: `${def.article} ${def.name}`,
+        sourceTheme: def.theme
+      }))
+    : [];
 
-  const activePool = isMixed ? levelWords : buildingWords;
+  const activePool = isWeakMode ? weakWords : (isMixed ? levelWords : buildingWords);
 
-  const gameTypes = mode === 'review'
-    ? ['de_to_tr', 'tr_to_de', 'de_to_tr']
-    : isMixed
-      ? ['de_to_tr', 'tr_to_de', 'de_to_tr', 'tr_to_de']
-      : ['de_to_tr', 'tr_to_de', 'related', 'tr_to_de'];
+  const gameTypes = isWeakMode
+    ? ['de_to_tr', 'tr_to_de', 'de_to_tr', 'tr_to_de', 'de_to_tr']
+    : mode === 'review'
+      ? ['de_to_tr', 'tr_to_de', 'de_to_tr']
+      : isMixed
+        ? ['de_to_tr', 'tr_to_de', 'de_to_tr', 'tr_to_de']
+        : ['de_to_tr', 'tr_to_de', 'related', 'tr_to_de'];
 
   function renderNext() {
     if (round >= totalRounds) {
-      if (mode === 'review') {
+      if (mode === 'review' && plotId) {
         store.completeReviewRound(plotId);
+      }
+      if (plotId && (mode === 'work' || mode === 'review' || mode === 'mixed')) {
+        store.recordStudySessionComplete({ plotId, mode });
       }
       SFX.boost();
       container.innerHTML = `
         <div class="card" style="text-align:center; padding: 20px;">
           <div style="font-size: 40px;">🎉</div>
-          <h3 style="margin: 8px 0 4px;">${mode === 'review' ? 'Müdür Verimi %100 Yenilendi!' : isMixed ? `${def.level} Karışık Çalışma Tamamlandı!` : 'Çalışma Turu Tamamlandı!'}</h3>
+          <h3 style="margin: 8px 0 4px;">${mode === 'review' ? 'Müdür Verimi %100 Yenilendi!' : isWeakMode ? 'Hata Tekrarı Tamamlandı!' : isMixed ? `${def.level} Karışık Çalışma Tamamlandı!` : 'Çalışma Turu Tamamlandı!'}</h3>
           <p style="color: var(--muted); font-size: 13px; margin: 0 0 14px;">
             ${roundCorrect}/${totalRounds} doğru cevap · Toplam Kazanç: <strong style="color: var(--gold);">+${totalEarned} €</strong>
           </p>
@@ -110,12 +127,39 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
     let selectedArticle = null;
     let answered = false;
 
-    // Aynı tür ve yakın seviyeden çeldiriciler seç
+    // Çeldirici seçimi: Soruların ~%50'sinde (veya önceden çözülmüş kelimelerde) akıllı yakın çeldiriciler kullan!
+    const wordLevel = (def && def.level) || word.level || store.getCurrentLevel();
+    const wordBuildingId = (def && def.id) || word.buildingId || null;
+    const seenBefore = (store.state.wordStats[word.id]?.correct || 0) > 0;
+    const useSmartDistractors = Math.random() < (seenBefore ? 0.65 : 0.48);
+
     const allOther = getAllWords().filter((w) => w.id !== word.id && w.turkish !== word.turkish);
-    const sameTypeLevel = shuffle(allOther.filter((w) => w.type === word.type && w.level === def.level));
-    const sameType = shuffle(allOther.filter((w) => w.type === word.type && w.level !== def.level));
-    const fallback = shuffle(allOther.filter((w) => w.type !== word.type));
-    const distractors = [...sameTypeLevel, ...sameType, ...fallback].slice(0, 3);
+    let distractors;
+    if (useSmartDistractors) {
+      const targetClean = word.german.toLowerCase().replace(/^sich\s+/, '');
+      const scored = allOther.map((cand) => {
+        let score = Math.random() * 1.6; // hafif çeşitlilik
+        if (wordBuildingId && cand.buildingId === wordBuildingId) score += 5.5;
+        if (cand.type === word.type) score += 4.0;
+        if (cand.level === wordLevel) score += 2.2;
+        if (word.article && cand.article === word.article) score += 1.8;
+        const cClean = cand.german.toLowerCase().replace(/^sich\s+/, '');
+        if (targetClean.slice(0, 3) === cClean.slice(0, 3)) score += 4.2;
+        else if (targetClean.slice(0, 2) === cClean.slice(0, 2)) score += 2.0;
+        // Aynı son ek veya kök paylaşımı (ör. -steigen, -fahren, -ung, -heit)
+        if (targetClean.length >= 6 && cClean.length >= 6 && targetClean.slice(-4) === cClean.slice(-4)) score += 3.5;
+        if (Math.abs(targetClean.length - cClean.length) <= 2) score += 1.0;
+        return { cand, score };
+      });
+      scored.sort((a, b) => b.score - a.score);
+      // En güçlü 6 çeldiriciden 3'ünü karıştırarak al (her seferinde aynı 3 şık çıkmasın)
+      distractors = shuffle(scored.slice(0, 6).map((x) => x.cand)).slice(0, 3);
+    } else {
+      const sameTypeLevel = shuffle(allOther.filter((w) => w.type === word.type && w.level === wordLevel));
+      const sameType = shuffle(allOther.filter((w) => w.type === word.type && w.level !== wordLevel));
+      const fallback = shuffle(allOther.filter((w) => w.type !== word.type));
+      distractors = [...sameTypeLevel, ...sameType, ...fallback].slice(0, 3);
+    }
     const options = shuffle([word, ...distractors]);
 
     const comboMult = store.getComboMultiplier();
@@ -130,7 +174,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
 
       <div class="quiz-word-box">
         <div class="row" style="justify-content:center; gap:8px;">
-          <span class="lvl-chip">${def.level} · ${typeLabel}</span>
+          <span class="lvl-chip">${wordLevel} · ${typeLabel}</span>
           ${type === 'de_to_tr' ? `<button id="mg-tts" class="icon-btn" style="width:34px;height:34px;font-size:15px;" title="Telaffuz">🔊</button>` : ''}
         </div>
         <div class="quiz-word">
@@ -162,7 +206,9 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
 
     const ttsBtn = container.querySelector('#mg-tts');
     if (ttsBtn) {
-      ttsBtn.onclick = () => speakGerman(word.article ? `${word.article} ${word.german}` : word.german);
+      // Soru aşamasında artikeli kopya vermemek için isimleri artikelsiz (tts_bare) seslendir;
+      // cevap verildikten sonra açıklama kutusunda artikel + kelime birlikte okunur!
+      ttsBtn.onclick = () => speakGerman(word.german, word.id, { bare: Boolean(word.article) });
     }
 
     container.querySelectorAll('.art-btn').forEach((btn) => {
@@ -211,6 +257,13 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
         const userLevel = store.getCurrentLevel();
         const etym = getEtymologyExplanation(word, userLevel);
         const levelTip = getLevelGuidance(word, userLevel);
+        const verbForms = getVerbForms(word);
+        const verbFormsHtml = verbForms
+          ? `<div style="margin-top:6px; padding:6px 8px; border-radius:8px; background:rgba(56,189,248,0.12); border:1px solid rgba(56,189,248,0.28); font-size:12px; color:#e0f2fe;">
+               <strong style="color:#38bdf8;">⏱️ Fiil Zamanları:</strong>
+               Präteritum: <strong>${verbForms.prat}</strong> · Perfekt: <strong>${verbForms.perf}</strong>
+             </div>`
+          : '';
         const artBadge = word.article
           ? `<span class="art-badge art-${word.article}">${word.article}</span> `
           : '';
@@ -256,6 +309,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
             <div style="font-size:11px; color:var(--primary); font-weight:700; margin-bottom:3px;">📖 SORU AÇIKLAMASI · ${typeLabel} (${word.sourceBuilding})</div>
             <div style="font-size:15px;">${artBadge}<strong>${word.german}</strong> = <strong>${word.turkish}</strong></div>
             ${artExplain}
+            ${verbFormsHtml}
             <div style="margin-top:7px; padding-top:7px; border-top:1px solid rgba(148,163,184,0.2); font-size:12px; color:#e2e8f0;">
               <strong style="color:#c4b5fd;">🧬 Etimoloji &amp; Kök:</strong> ${etym}
             </div>
@@ -295,9 +349,14 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
         ownerLabel: `${def.article} ${def.name}`
       };
     });
+    const defLevelIdx = LEVEL_ORDER.indexOf(def.level);
+    const nearbyBuildings = BUILDINGS.filter(
+      (b) => b.id !== def.id && b.words.length > 0 && Math.abs(LEVEL_ORDER.indexOf(b.level) - defLevelIdx) <= 1
+    );
+    const fallbackBuildings = BUILDINGS.filter((b) => b.id !== def.id && b.words.length > 0);
+    const distractorSource = nearbyBuildings.length ? nearbyBuildings : fallbackBuildings;
     const otherWords = shuffle(
-      BUILDINGS
-        .filter((b) => b.id !== def.id && b.words.length > 0)
+      distractorSource
         .flatMap((b) => b.words.map((w) => ({ ...w, isOwn: false, ownerLabel: `${b.article} ${b.name}` })))
     ).slice(0, 3);
     const cards = shuffle([...ownWords, ...otherWords]);

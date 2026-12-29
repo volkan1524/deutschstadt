@@ -1,7 +1,8 @@
-// DeutschStadt — das Rätselhaus (Adam Asmaca Kulesi — Açılmış Binaların Ortak Havuzu)
+// DeutschStadt — das Rätselhaus (Seviye Uyumlu Adam Asmaca + Yanlış Harfte Azalan Kademeli Ödül)
 
-import { getBuildingDef } from './data.js';
+import { BUILDINGS, LEVEL_ORDER } from './data.js';
 import { SFX, speakGerman } from './audio.js';
+import { getEtymologyExplanation, getVerbForms } from './etymology.js';
 
 const GERMAN_LETTERS = [
   'A', 'B', 'C', 'D', 'E', 'F', 'G',
@@ -12,27 +13,37 @@ const GERMAN_LETTERS = [
 ];
 
 export function renderHangmanGame({ container, store, onClose, onFloating }) {
-  // Açılmış binalardaki tek/kısa kelimeleri topla (çok uzun cümleleri filtrele)
-  const unlockedIds = store.getBuiltBuildingIds();
-  const pool = [];
-  unlockedIds.forEach((id) => {
-    const def = getBuildingDef(id);
-    if (!def || !def.words.length) return;
+  // Oyuncunun mevcut dil seviyesine göre (ağırlıklı kendi seviyesi, az miktarda 1 alt seviye) kelime havuzu oluştur!
+  const playerLevelIdx = store.getCurrentLevelIndex();
+  const playerLevel = LEVEL_ORDER[playerLevelIdx];
+
+  const exactLevelPool = [];
+  const lowerLevelPool = [];
+
+  BUILDINGS.forEach((def) => {
+    if (!def.words || !def.words.length) return;
+    const bIdx = LEVEL_ORDER.indexOf(def.level);
     def.words.forEach((w) => {
-      if (w.german.length <= 22 && !w.german.includes('...')) {
-        pool.push({ ...w, buildingName: def.name, level: def.level });
+      if (w.german.length <= 22 && !w.german.includes('...') && !w.german.includes('(')) {
+        const entry = { ...w, buildingName: `${def.article} ${def.name}`, level: def.level };
+        if (bIdx === playerLevelIdx) exactLevelPool.push(entry);
+        else if (bIdx === playerLevelIdx - 1) lowerLevelPool.push(entry);
       }
     });
   });
 
+  const pool = exactLevelPool.length
+    ? (lowerLevelPool.length && Math.random() < 0.25 ? lowerLevelPool : exactLevelPool)
+    : lowerLevelPool;
+
   if (!pool.length) {
-    container.innerHTML = `<div class="card">Önce en az bir kelime binası inşa etmelisin.</div>`;
+    container.innerHTML = `<div class="card">Bu seviye için kelime bulunamadı.</div>`;
     return;
   }
 
   // Zayıf kelimelere öncelik ver
   const weakFirst = pool.filter((w) => (store.state.wordStats[w.id]?.weakScore || 0) > 0);
-  const word = weakFirst.length && Math.random() < 0.65
+  const word = weakFirst.length && Math.random() < 0.6
     ? weakFirst[Math.floor(Math.random() * weakFirst.length)]
     : pool[Math.floor(Math.random() * pool.length)];
 
@@ -41,6 +52,7 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
   const maxWrong = 6;
   let wrongCount = 0;
   let done = false;
+  let winResult = null;
 
   function normalizeChar(ch) {
     return ch === 'ß' ? 'ß' : ch.toLocaleUpperCase('de-DE');
@@ -56,17 +68,17 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
 
   function drawGallowsSVG(wrong) {
     return `
-      <svg viewBox="0 0 180 115" style="width:155px; height:100px; margin:0 auto; display:block;">
-        <line x1="20" y1="105" x2="110" y2="105" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-        <line x1="45" y1="105" x2="45" y2="12" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-        <line x1="45" y1="12" x2="115" y2="12" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
-        <line x1="115" y1="12" x2="115" y2="26" stroke="#94a3b8" stroke-width="3"/>
-        ${wrong >= 1 ? '<circle cx="115" cy="37" r="11" fill="none" stroke="#f8fafc" stroke-width="3"/>' : ''}
-        ${wrong >= 2 ? '<line x1="115" y1="48" x2="115" y2="75" stroke="#f8fafc" stroke-width="3"/>' : ''}
-        ${wrong >= 3 ? '<line x1="115" y1="54" x2="98" y2="66" stroke="#f8fafc" stroke-width="3"/>' : ''}
-        ${wrong >= 4 ? '<line x1="115" y1="54" x2="132" y2="66" stroke="#f8fafc" stroke-width="3"/>' : ''}
-        ${wrong >= 5 ? '<line x1="115" y1="75" x2="101" y2="94" stroke="#f8fafc" stroke-width="3"/>' : ''}
-        ${wrong >= 6 ? '<line x1="115" y1="75" x2="129" y2="94" stroke="#ef4444" stroke-width="3"/>' : ''}
+      <svg viewBox="0 0 180 110" style="width:145px; height:92px; margin:0 auto; display:block;">
+        <line x1="20" y1="100" x2="110" y2="100" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+        <line x1="45" y1="100" x2="45" y2="10" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+        <line x1="45" y1="10" x2="115" y2="10" stroke="#64748b" stroke-width="4" stroke-linecap="round"/>
+        <line x1="115" y1="10" x2="115" y2="24" stroke="#94a3b8" stroke-width="3"/>
+        ${wrong >= 1 ? '<circle cx="115" cy="35" r="10.5" fill="none" stroke="#f8fafc" stroke-width="3"/>' : ''}
+        ${wrong >= 2 ? '<line x1="115" y1="45" x2="115" y2="72" stroke="#f8fafc" stroke-width="3"/>' : ''}
+        ${wrong >= 3 ? '<line x1="115" y1="51" x2="98" y2="63" stroke="#f8fafc" stroke-width="3"/>' : ''}
+        ${wrong >= 4 ? '<line x1="115" y1="51" x2="132" y2="63" stroke="#f8fafc" stroke-width="3"/>' : ''}
+        ${wrong >= 5 ? '<line x1="115" y1="72" x2="101" y2="90" stroke="#f8fafc" stroke-width="3"/>' : ''}
+        ${wrong >= 6 ? '<line x1="115" y1="72" x2="129" y2="90" stroke="#ef4444" stroke-width="3"/>' : ''}
       </svg>
     `;
   }
@@ -75,6 +87,12 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
     const solved = isSolved();
     const failed = wrongCount >= maxWrong;
     done = solved || failed;
+
+    const liveTier = failed
+      ? { reward: 0, pct: 0, boostSec: 0, label: 'Kaybettin' }
+      : store.getHangmanTier(wrongCount);
+    const etym = getEtymologyExplanation(word, playerLevel);
+    const verbForms = getVerbForms(word);
 
     const slotsHtml = [...word.german].map((ch) => {
       if (ch === ' ') return '<span class="hm-slot space"></span>';
@@ -85,14 +103,25 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
 
     container.innerHTML = `
       <div class="row" style="font-size:12px; color:var(--muted);">
-        <span>Kaynak: <strong>${word.buildingName}</strong> (${word.level})</span>
+        <span>Seviye: <strong style="color:var(--primary);">${word.level}</strong> · ${word.buildingName}</span>
         <span>Kalan Hak: <strong style="color:${wrongCount >= 4 ? 'var(--danger)' : 'var(--gold)'};">${maxWrong - wrongCount}/${maxWrong}</strong></span>
+      </div>
+
+      <!-- Canlı Azalan Ödül Göstergesi -->
+      <div class="card" style="padding:10px 12px;">
+        <div class="row" style="font-size:12px; margin-bottom:5px;">
+          <span>💰 Güncel Ödül (${liveTier.label} · %${liveTier.pct})</span>
+          <strong style="color:var(--gold);">${liveTier.reward} € ${liveTier.boostSec > 0 ? `+ ⚡${liveTier.boostSec}sn 2x` : '(Boost yok)'}</strong>
+        </div>
+        <div class="progress-track" style="height:7px;">
+          <div class="progress-fill" style="width:${liveTier.pct}%; background:${liveTier.pct >= 70 ? 'var(--success)' : liveTier.pct >= 45 ? 'var(--warn)' : 'var(--danger)'};"></div>
+        </div>
       </div>
 
       <div class="card" style="text-align:center;">
         ${drawGallowsSVG(wrongCount)}
         <div style="margin-top:6px; font-size:13px; color:var(--muted);">
-          İpucu (Türkçe): <strong style="color:var(--text);">${word.turkish}</strong>
+          İpucu: <strong style="color:var(--text);">${word.turkish}</strong>
           ${word.article ? ` · <span class="art-badge art-${word.article}">${word.article}</span>` : ''}
         </div>
         <div class="hangman-word">${slotsHtml}</div>
@@ -100,9 +129,16 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
 
       ${done ? `
         <div class="feedback-box ${solved ? 'ok' : 'bad'}">
-          <div style="font-weight:800; margin-bottom:4px;">
-            ${solved ? '🏆 Kazandın! Tüm şehirde 60sn 2x Gelir Boost aktif!' : `❌ Kaybettin! Doğru kelime: ${word.article ? word.article + ' ' : ''}${word.german}`}
+          <div class="row" style="margin-bottom:6px;">
+            <strong style="font-size:14px;">
+              ${solved
+                ? `🏆 ${winResult.label}! +${winResult.reward} € ${winResult.boostSec > 0 ? `(+${winResult.boostSec}sn 2x Boost)` : ''}`
+                : `❌ Kaybettin! Doğru kelime: ${word.article ? word.article + ' ' : ''}${word.german}`}
+            </strong>
+            <button id="hm-tts" class="icon-btn" style="width:32px;height:32px;font-size:13px;">🔊</button>
           </div>
+          ${verbForms ? `<div style="font-size:12px; color:#7dd3fc; margin-bottom:4px;">⏱️ Präteritum: <strong>${verbForms.prat}</strong> · Perfekt: <strong>${verbForms.perf}</strong></div>` : ''}
+          <div style="font-size:12px; color:#c4b5fd; margin-bottom:4px;">🧬 ${etym}</div>
           <div style="font-size:12px; color:var(--muted); font-style:italic;">"${word.example}"</div>
           <div class="row" style="margin-top:10px;">
             <button id="hm-again" class="btn btn-primary" style="flex:1;">Yeni Tur</button>
@@ -122,6 +158,7 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
     `;
 
     if (done) {
+      container.querySelector('#hm-tts').onclick = () => speakGerman(word.article ? `${word.article} ${word.german}` : word.german);
       container.querySelector('#hm-again').onclick = () => renderHangmanGame({ container, store, onClose, onFloating });
       container.querySelector('#hm-close').onclick = () => onClose();
     } else {
@@ -134,14 +171,17 @@ export function renderHangmanGame({ container, store, onClose, onFloating }) {
           if (has) {
             SFX.correct();
             if (isSolved()) {
-              const { reward } = store.rewardHangmanWin(word.id);
+              winResult = store.rewardHangmanWin(word.id, wrongCount);
               SFX.boost();
               speakGerman(word.article ? `${word.article} ${word.german}` : word.german);
-              if (onFloating) onFloating(null, `+${reward}€ ⚡2x`);
+              if (onFloating) onFloating(null, `+${winResult.reward}€${winResult.boostSec > 0 ? ' ⚡2x' : ''}`);
             }
           } else {
             wrongCount += 1;
             SFX.wrong();
+            if (wrongCount >= maxWrong) {
+              store.recordHangmanLoss(word.id);
+            }
           }
           render();
         };

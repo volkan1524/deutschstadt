@@ -1,14 +1,32 @@
 // DeutschStadt — Ana Uygulama Kontrolcüsü
 
-import { BUILDINGS, CITY_PLOTS, getBuildingDef } from './data.js';
+import { BUILDINGS, CITY_PLOTS, LEVEL_ORDER, LEVEL_REQS, getBuildingDef } from './data.js';
 import { GameStore } from './state.js';
 import { CityRenderer } from './cityRenderer.js';
 import { renderMiniGameSession } from './minigames.js';
 import { renderHangmanGame } from './hangman.js';
-import { SFX, isSoundEnabled, setSoundEnabled, speakGerman } from './audio.js';
+import {
+  SFX,
+  getActiveGermanVoiceLabel,
+  getMusicVolume,
+  getSfxVolume,
+  isMusicEnabled,
+  isSoundEnabled,
+  pauseMusic,
+  playMusicTrack,
+  resumeMusic,
+  setMusicEnabled,
+  setMusicVolume,
+  setSfxVolume,
+  setSoundEnabled,
+  speakGerman
+} from './audio.js';
 
 const store = new GameStore();
 setSoundEnabled(store.state.sound);
+setMusicEnabled(store.state.music !== false);
+setMusicVolume(typeof store.state.musicVolume === 'number' ? store.state.musicVolume : 0.34);
+setSfxVolume(typeof store.state.sfxVolume === 'number' ? store.state.sfxVolume : 1.0);
 
 // Register PWA Service Worker (when served over http/https)
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -26,6 +44,8 @@ const boostTimer = document.getElementById('boost-timer');
 const questBadge = document.getElementById('quest-badge');
 const weakBadge = document.getElementById('weak-badge');
 const btnSound = document.getElementById('btn-sound');
+const btnPause = document.getElementById('btn-pause');
+const pauseBanner = document.getElementById('pause-banner');
 const modalBackdrop = document.getElementById('modal-backdrop');
 const modalTitle = document.getElementById('modal-title');
 const modalSubtitle = document.getElementById('modal-subtitle');
@@ -40,17 +60,31 @@ function showToast(msg) {
   setTimeout(() => el.remove(), 2600);
 }
 
+let modalActive = false;
+
 function openModal(title, subtitle = '') {
   modalTitle.textContent = title;
   modalSubtitle.textContent = subtitle;
   modalBody.innerHTML = '';
   modalBackdrop.classList.remove('hidden');
+  modalActive = true;
 }
 
 function closeModal() {
   modalBackdrop.classList.add('hidden');
   modalBody.innerHTML = '';
+  modalActive = false;
+  if (!store.paused) {
+    playMusicTrack(store.isBoostActive() ? 'boost' : 'city');
+  }
 }
+
+// İlk dokunuşta/tıklamada arka plan müziğini başlat (iOS Safari gereksinimi)
+document.addEventListener('pointerdown', () => {
+  if (!store.paused && isMusicEnabled()) {
+    playMusicTrack(store.isBoostActive() ? 'boost' : 'city');
+  }
+}, { once: true });
 
 document.getElementById('modal-close').onclick = closeModal;
 modalBackdrop.addEventListener('click', (e) => {
@@ -73,7 +107,13 @@ function updateHUD() {
   hudRate.textContent = `+${rate}/sn`;
   hudLevel.textContent = store.getCurrentLevel();
   hudWords.textContent = `${store.getMasteredWordCount()} kelime`;
-  btnSound.textContent = isSoundEnabled() ? '🔊' : '🔇';
+  const anyAudioOn = (isSoundEnabled() && getSfxVolume() > 0) || (isMusicEnabled() && getMusicVolume() > 0);
+  btnSound.textContent = anyAudioOn ? '🔊' : '🔇';
+  btnSound.classList.toggle('off', !anyAudioOn);
+  btnSound.setAttribute('aria-label', 'Ses ve Müzik Ayarları');
+  btnPause.textContent = store.paused ? '▶' : '⏸';
+  btnPause.setAttribute('aria-label', store.paused ? 'Oyunu Devam Ettir' : 'Oyunu Duraklat');
+  pauseBanner.classList.toggle('hidden', !store.paused);
 
   if (store.isBoostActive()) {
     boostPill.classList.remove('hidden');
@@ -98,9 +138,9 @@ if (store.offlineEarnings > 0) {
   showToast(`🌙 Sen yokken müdürlerin +${store.offlineEarnings} € kazandı!`);
 }
 
-// 1-second Economy & Decay Simulation Loop
+// 1-second Economy & Decay Simulation Loop (modal açıkken verim düşmesi otomatik donar!)
 setInterval(() => {
-  const events = store.tick(1);
+  const events = store.tick(1, { freezeDecay: modalActive });
   events.forEach((ev) => renderer.spawnFloatingText(ev.plotId, ev.text));
 }, 1000);
 
@@ -108,12 +148,17 @@ setInterval(() => {
 document.getElementById('btn-zoom-in').onclick = () => renderer.zoomBy(1.2);
 document.getElementById('btn-zoom-out').onclick = () => renderer.zoomBy(0.84);
 document.getElementById('btn-center').onclick = () => renderer.centerCamera();
-btnSound.onclick = () => {
-  const next = !isSoundEnabled();
-  setSoundEnabled(next);
-  store.state.sound = next;
-  store.notify();
-};
+btnSound.onclick = () => openAudioSettingsModal();
+function togglePauseAction() {
+  const isNowPaused = store.togglePause();
+  if (isNowPaused) {
+    pauseMusic();
+  } else {
+    resumeMusic();
+  }
+}
+btnPause.onclick = togglePauseAction;
+document.getElementById('btn-resume-inline').onclick = togglePauseAction;
 
 // Bottom Nav
 document.getElementById('nav-build').onclick = () => {
@@ -144,16 +189,27 @@ function openBuildMenu(plotId) {
 
   const available = BUILDINGS
     .filter((b) => !built.has(b.id))
-    .sort((a, b) => a.buildCost - b.buildCost);
+    .sort((a, b) => {
+      const aUnlocked = store.canBuildLevel(a.level) ? 0 : 1;
+      const bUnlocked = store.canBuildLevel(b.level) ? 0 : 1;
+      if (aUnlocked !== bUnlocked) return aUnlocked - bUnlocked;
+      const aLvl = LEVEL_ORDER.indexOf(a.level);
+      const bLvl = LEVEL_ORDER.indexOf(b.level);
+      if (aLvl !== bLvl) return aLvl - bLvl;
+      return a.buildCost - b.buildCost;
+    });
   if (!available.length) {
     modalBody.innerHTML = `<div class="card">Tüm binalar inşa edildi! Tebrikler 🎉</div>`;
     return;
   }
 
   available.forEach((b) => {
+    const levelUnlocked = store.canBuildLevel(b.level);
     const canAfford = store.state.money >= b.buildCost;
+    const req = LEVEL_REQS[b.level];
     const card = document.createElement('div');
     card.className = 'card';
+    if (!levelUnlocked) card.style.opacity = '0.68';
     card.innerHTML = `
       <div class="row">
         <div>
@@ -162,14 +218,20 @@ function openBuildMenu(plotId) {
             <strong>${b.name}</strong>
             <span class="lvl-chip">${b.level}</span>
             ${b.isHangman ? '<span class="lvl-chip" style="color:#fde047;border-color:#fde047;">Özel Bina</span>' : ''}
+            ${!levelUnlocked ? `<span class="lvl-chip" style="color:#fca5a5;border-color:#ef4444;">🔒 ${b.level} Kilitli</span>` : ''}
           </div>
           <div style="font-size:12px; color:var(--muted); margin-top:4px;">${b.theme}</div>
-          <div style="font-size:11px; color:#86efac; margin-top:3px;">
-            ${b.isHangman ? 'Adam Asmaca + 60sn 2x Gelir Boost açar' : `Çalışma: +${b.workReward}€ · Müdür Pasif: +${b.basePassive}€/sn`}
+          <div style="font-size:11px; color:${levelUnlocked ? '#86efac' : '#fde047'}; margin-top:3px;">
+            ${!levelUnlocked
+              ? (() => {
+                  const c = store.getLevelCompletion(req.prevLevel);
+                  return `Açmak için (${req.prevLevel}): ${c.builtCount}/${c.reqBuildings} bina · ${c.themedDone}/${c.reqThemed} tema turu · ${Math.min(c.mixedDone, c.reqMixed)}/${c.reqMixed} karışık tur`;
+                })()
+              : (b.isHangman ? 'Seviyene göre Adam Asmaca + 2x Gelir Boost' : `Çalışma: +${b.workReward}€ · Müdür Pasif: +${b.basePassive}€/sn`)}
           </div>
         </div>
-        <button class="btn ${canAfford ? 'btn-primary' : 'btn-ghost'}" ${canAfford ? '' : 'disabled'}>
-          ${b.buildCost} €
+        <button class="btn ${levelUnlocked && canAfford ? 'btn-primary' : 'btn-ghost'}" ${levelUnlocked && canAfford ? '' : 'disabled'}>
+          ${levelUnlocked ? `${b.buildCost} €` : '🔒'}
         </button>
       </div>
     `;
@@ -203,14 +265,27 @@ function openBuildingInspector(plotId) {
   const upgCost = store.getUpgradeCost(inst);
   const eff = Math.round(inst.efficiency);
   const needsReview = inst.hasManager && eff < 85;
+  const subMult = store.getSubLevelMultiplier(def.level);
+  const userLevel = store.getCurrentLevel();
+  const themeDoneCount = (store.state.themeRoundsByBuilding || {})[def.id] || 0;
+  const lvlComp = store.getLevelCompletion(def.level);
 
   openModal(`${def.article} ${def.name} (Lv.${inst.tier})`, `${def.level} · ${def.theme}`);
 
   modalBody.innerHTML = `
+    ${subMult < 1 ? `
+      <div class="feedback-box" style="background:rgba(245,158,11,0.16); border-color:rgba(245,158,11,0.5); font-size:12px;">
+        ⚠️ <strong>Alt Seviye Yorgunluğu (${def.level} &lt; ${userLevel}):</strong> Manuel kazanç <strong>%${Math.round(subMult * 100)}</strong>. Tam kazanç için <strong>${userLevel}</strong> binalarında çalış! <em>(Müdür tekrarında ceza uygulanmaz.)</em>
+      </div>
+    ` : ''}
     <div class="card">
       <div class="row" style="margin-bottom:8px;">
         <span style="font-size:13px; color:var(--muted);">Bina Ustalığı</span>
-        <strong>${inst.mastery} doğru çözüm</strong>
+        <strong>${inst.mastery} doğru · ${themeDoneCount >= 1 ? '<span style="color:#86efac;">✓ Tema turu</span>' : '<span style="color:#fde047;">⏳ Tema turu</span>'}</strong>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <span style="font-size:13px; color:var(--muted);">${def.level} Karışık Turları</span>
+        <strong style="color:${lvlComp.mixedDone >= lvlComp.reqMixed ? '#86efac' : '#fde047'};">${Math.min(lvlComp.mixedDone, lvlComp.reqMixed)}/${lvlComp.reqMixed} tur</strong>
       </div>
       <div class="row" style="margin-bottom:8px;">
         <span style="font-size:13px; color:var(--muted);">Pasif Gelir</span>
@@ -250,6 +325,7 @@ function openBuildingInspector(plotId) {
   `;
 
   modalBody.querySelector('#act-work').onclick = () => {
+    if (!store.paused) playMusicTrack('quiz');
     openModal(`${def.article} ${def.name} — ${needsReview ? 'Verim Tekrarı' : 'Kelime Çalışması'}`, def.theme);
     renderMiniGameSession({
       container: modalBody,
@@ -257,11 +333,12 @@ function openBuildingInspector(plotId) {
       plotId,
       mode: needsReview ? 'review' : 'work',
       onFloating: (pid, txt) => renderer.spawnFloatingText(pid, txt),
-      onComplete: () => openBuildingInspector(plotId)
+      onComplete: () => closeModal()
     });
   };
 
   modalBody.querySelector('#act-mixed').onclick = () => {
+    if (!store.paused) playMusicTrack('quiz');
     openModal(`🔀 Karışık ${def.level} Çalışması`, `Tüm ${def.level} binalarından karma kelimeler (binadan bağımsız)`);
     renderMiniGameSession({
       container: modalBody,
@@ -269,7 +346,7 @@ function openBuildingInspector(plotId) {
       plotId,
       mode: 'mixed',
       onFloating: (pid, txt) => renderer.spawnFloatingText(pid, txt),
-      onComplete: () => openBuildingInspector(plotId)
+      onComplete: () => closeModal()
     });
   };
 
@@ -305,7 +382,8 @@ function openBuildingInspector(plotId) {
 
 // 3. Hangman Modal
 function openHangmanModal() {
-  openModal('🏛️ das Rätselhaus — Adam Asmaca', 'Kazanınca büyük ödül + 60sn tüm şehirde 2x Gelir Boost!');
+  if (!store.paused) playMusicTrack('quiz');
+  openModal('🏛️ das Rätselhaus — Adam Asmaca', 'Yanlış harf bastıkça ödül azalır! Kusursuz = %100 + 60sn 2x Boost');
   renderHangmanGame({
     container: modalBody,
     store,
@@ -334,7 +412,7 @@ function openQuestsModal() {
         <div class="progress-fill" style="width:${pct}%; background:${q.claimed ? '#64748b' : 'var(--success)'};"></div>
       </div>
       <div class="row" style="font-size:12px; color:var(--muted);">
-        <span>İlerleme: ${q.current}/${q.target}</span>
+        <span>İlerleme: ${q.metric === 'levelIndex' ? `${LEVEL_ORDER[store.getCurrentLevelIndex()]} → ${LEVEL_ORDER[q.target]}` : `${q.current}/${q.target}`}</span>
         ${q.claimed
           ? '<span>✅ Alındı</span>'
           : q.ready
@@ -372,6 +450,23 @@ function openWeakWordsModal() {
     return;
   }
 
+  const practiceBtn = document.createElement('button');
+  practiceBtn.className = 'btn btn-warn btn-full';
+  practiceBtn.textContent = `⚡ Hataları Çalış (${weak.length} kelime)`;
+  practiceBtn.onclick = () => {
+    if (!store.paused) playMusicTrack('quiz');
+    openModal('⚡ Hata Defteri — Akıllı Tekrar', 'Yanlış yaptığın kelimeleri tekrar et ve listeden temizle!');
+    renderMiniGameSession({
+      container: modalBody,
+      store,
+      plotId: null,
+      mode: 'weak',
+      onFloating: (_, txt) => renderer.spawnFloatingText('p0', txt),
+      onComplete: () => openWeakWordsModal()
+    });
+  };
+  modalBody.appendChild(practiceBtn);
+
   weak.forEach((w) => {
     const card = document.createElement('div');
     card.className = 'card row';
@@ -391,15 +486,156 @@ function openWeakWordsModal() {
   });
 }
 
-// 6. Stats & Reset Modal
+// 6. Audio Settings Modal (Hoparlör simgesi)
+function openAudioSettingsModal() {
+  const musicOn = isMusicEnabled();
+  const soundOn = isSoundEnabled();
+  const musicPct = Math.round(getMusicVolume() * 100);
+  const sfxPct = Math.round(getSfxVolume() * 100);
+
+  openModal('🔊 Ses & Müzik Ayarları', 'Müzik kapatılınca başa sarmaz, kaldığı yerden devam eder.');
+  modalBody.innerHTML = `
+    <div class="card" style="font-size:13px;">
+      <div class="row" style="margin-bottom:10px;">
+        <strong>🎵 Arka Plan Müziği</strong>
+        <button id="aud-music-toggle" class="btn ${musicOn ? 'btn-primary' : 'btn-ghost'}" style="min-height:34px; padding:4px 14px; font-size:12px;">
+          ${musicOn ? 'Açık' : 'Kapalı'}
+        </button>
+      </div>
+      <div class="row" style="font-size:12px; color:var(--muted); margin-bottom:6px;">
+        <span>Müzik Ses Seviyesi</span>
+        <strong id="aud-music-pct" style="color:var(--primary);">%${musicPct}</strong>
+      </div>
+      <input id="aud-music-slider" type="range" min="0" max="100" value="${musicPct}" style="width:100%; accent-color:var(--primary); cursor:pointer;" />
+    </div>
+
+    <div class="card" style="font-size:13px;">
+      <div class="row" style="margin-bottom:10px;">
+        <strong>🔊 Efektler &amp; Almanca Telaffuz</strong>
+        <button id="aud-sfx-toggle" class="btn ${soundOn ? 'btn-primary' : 'btn-ghost'}" style="min-height:34px; padding:4px 14px; font-size:12px;">
+          ${soundOn ? 'Açık' : 'Kapalı'}
+        </button>
+      </div>
+      <div class="row" style="font-size:12px; color:var(--muted); margin-bottom:6px;">
+        <span>Efekt &amp; Konuşma Seviyesi</span>
+        <strong id="aud-sfx-pct" style="color:var(--primary);">%${sfxPct}</strong>
+      </div>
+      <input id="aud-sfx-slider" type="range" min="0" max="100" value="${sfxPct}" style="width:100%; accent-color:var(--primary); cursor:pointer;" />
+      <div style="font-size:11px; color:var(--muted); margin-top:8px;">🎙️ Almanca Ses Motoru: <strong style="color:#cbd5e1;">${getActiveGermanVoiceLabel()}</strong></div>
+      <button id="aud-test-btn" class="btn btn-ghost btn-full" style="margin-top:8px; min-height:36px; font-size:12px;">🗣️ Almanca Telaffuzu Test Et</button>
+    </div>
+  `;
+
+  const musicToggle = modalBody.querySelector('#aud-music-toggle');
+  const musicSlider = modalBody.querySelector('#aud-music-slider');
+  const musicLabel = modalBody.querySelector('#aud-music-pct');
+  const sfxToggle = modalBody.querySelector('#aud-sfx-toggle');
+  const sfxSlider = modalBody.querySelector('#aud-sfx-slider');
+  const sfxLabel = modalBody.querySelector('#aud-sfx-pct');
+
+  musicToggle.onclick = () => {
+    const next = !isMusicEnabled();
+    setMusicEnabled(next);
+    store.state.music = next;
+    if (next && !store.paused) resumeMusic();
+    store.notify();
+    musicToggle.textContent = next ? 'Açık' : 'Kapalı';
+    musicToggle.className = `btn ${next ? 'btn-primary' : 'btn-ghost'}`;
+  };
+
+  musicSlider.oninput = () => {
+    const pct = Number(musicSlider.value);
+    musicLabel.textContent = `%${pct}`;
+    const v = pct / 100;
+    setMusicVolume(v);
+    store.state.musicVolume = v;
+    if (pct > 0 && !isMusicEnabled()) {
+      setMusicEnabled(true);
+      store.state.music = true;
+      if (!store.paused) resumeMusic();
+      musicToggle.textContent = 'Açık';
+      musicToggle.className = 'btn btn-primary';
+    }
+    store.notify();
+  };
+
+  sfxToggle.onclick = () => {
+    const next = !isSoundEnabled();
+    setSoundEnabled(next);
+    store.state.sound = next;
+    store.notify();
+    sfxToggle.textContent = next ? 'Açık' : 'Kapalı';
+    sfxToggle.className = `btn ${next ? 'btn-primary' : 'btn-ghost'}`;
+  };
+
+  sfxSlider.oninput = () => {
+    const pct = Number(sfxSlider.value);
+    sfxLabel.textContent = `%${pct}`;
+    const v = pct / 100;
+    setSfxVolume(v);
+    store.state.sfxVolume = v;
+    if (pct > 0 && !isSoundEnabled()) {
+      setSoundEnabled(true);
+      store.state.sound = true;
+      sfxToggle.textContent = 'Açık';
+      sfxToggle.className = 'btn btn-primary';
+    }
+    store.notify();
+  };
+
+  const testSamples = [
+    { id: 'b1', label: 'das Brot' },
+    { id: 'w1', label: 'die Wohnung' },
+    { id: 'st1', label: 'der Sportverein' },
+    { id: 'ek1', label: 'das Angebot' },
+    { id: 'r12', label: 'die Sehenswürdigkeit' }
+  ];
+  let testIdx = 0;
+  modalBody.querySelector('#aud-test-btn').onclick = () => {
+    const sample = testSamples[testIdx % testSamples.length];
+    testIdx += 1;
+    SFX.correct();
+    speakGerman(sample.label, sample.id);
+    showToast(`🗣️ ${sample.label}`);
+  };
+}
+
+// 7. Stats & Reset Modal
 function openStatsModal() {
   const s = store.state.stats;
   const totalAns = s.totalCorrect + s.totalWrong;
   const acc = totalAns ? Math.round((s.totalCorrect / totalAns) * 100) : 0;
   const artAcc = s.articleTotal ? Math.round((s.articleCorrect / s.articleTotal) * 100) : 0;
 
+  const nextLvl = store.getNextLevelProgress();
+  const nextLvlPct = nextLvl
+    ? (nextLvl.complete
+        ? 100
+        : Math.min(99, Math.round(((
+            Math.min(1, nextLvl.builtCount / nextLvl.reqBuildings) +
+            Math.min(1, nextLvl.themedDone / nextLvl.reqThemed) +
+            Math.min(1, nextLvl.mixedDone / nextLvl.reqMixed)
+          ) / 3) * 100)))
+    : 100;
+
   openModal('📊 Öğrenme & Şehir İstatistikleri', `Seviye: ${store.getCurrentLevel()} · Toplam Kazanç: ${Math.floor(store.state.totalEarned)} €`);
   modalBody.innerHTML = `
+    ${nextLvl ? `
+      <div class="card" style="font-size:12px;">
+        <div class="row" style="margin-bottom:6px;">
+          <strong>🎓 Sonraki Seviye: ${nextLvl.nextLevel}</strong>
+          <span style="color:var(--primary); font-weight:700;">%${nextLvlPct}</span>
+        </div>
+        <div style="font-size:11px; color:var(--muted); margin-bottom:6px; line-height:1.45;">
+          ${nextLvl.prevLevel} Binaları: <strong style="color:${nextLvl.builtCount >= nextLvl.reqBuildings ? '#86efac' : '#fde047'};">${nextLvl.builtCount}/${nextLvl.reqBuildings}</strong> ·
+          Tema Turu: <strong style="color:${nextLvl.themedDone >= nextLvl.reqThemed ? '#86efac' : '#fde047'};">${nextLvl.themedDone}/${nextLvl.reqThemed}</strong> ·
+          Karışık Tur: <strong style="color:${nextLvl.mixedDone >= nextLvl.reqMixed ? '#86efac' : '#fde047'};">${Math.min(nextLvl.mixedDone, nextLvl.reqMixed)}/${nextLvl.reqMixed}</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${nextLvlPct}%; background:var(--primary);"></div>
+        </div>
+      </div>
+    ` : '<div class="card" style="font-size:12px; color:var(--gold);">🏆 Maksimum Dil Seviyesine (C1) Ulaştın!</div>'}
     <div class="card" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
       <div><div style="font-size:11px;color:var(--muted);">Genel Doğruluk</div><strong style="font-size:20px;">%${acc}</strong></div>
       <div><div style="font-size:11px;color:var(--muted);">Artikel Doğruluğu</div><strong style="font-size:20px;color:#38bdf8;">%${artAcc}</strong></div>
@@ -413,7 +649,16 @@ function openStatsModal() {
     <button id="btn-reset-save" class="btn btn-ghost btn-full" style="color:#fca5a5;">Kayıtlı Oyunu Sıfırla</button>
   `;
 
-  modalBody.querySelector('#btn-reset-save').onclick = () => {
+  let confirmReset = false;
+  const resetBtn = modalBody.querySelector('#btn-reset-save');
+  resetBtn.onclick = () => {
+    if (!confirmReset) {
+      confirmReset = true;
+      resetBtn.textContent = '⚠️ Emin misin? Sıfırlamak için tekrar tıkla';
+      resetBtn.style.background = 'rgba(239,68,68,0.22)';
+      resetBtn.style.borderColor = '#ef4444';
+      return;
+    }
     store.reset();
     showToast('Oyun sıfırlandı.');
     closeModal();

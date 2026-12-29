@@ -1,4 +1,4 @@
-const CACHE_NAME = 'deutschstadt-v11';
+const CACHE_NAME = 'deutschstadt-v23';
 const ASSETS = [
   './',
   './index.html',

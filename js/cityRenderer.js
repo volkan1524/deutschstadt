@@ -290,6 +290,7 @@ export class CityRenderer {
   }
 
   update(dt) {
+    if (this.store.paused) return;
     this.vehicles.forEach((v) => {
       v.pos += v.dir * v.speed * dt;
       if (v.pos > v.max) v.pos = v.min;
@@ -661,6 +662,36 @@ export class CityRenderer {
         this.drawIsoBox(ctx, iso.x, topY, bw * 0.56, bd * 0.56, 14, '#581c87', '#3b0764', '#ec4899');
         topY -= 14;
       }
+    } else if (def.arch === 'stadium') {
+      // Modern oval spor stadyumu: beton tribün halkası, yeşil çim saha ve köşe projektörleri
+      const stH = 16 + tier * 5;
+      this.drawIsoBox(ctx, iso.x, iso.y + 6, bw + 6, bd + 4, stH, '#e2e8f0', '#94a3b8', '#64748b');
+      topY = iso.y + 6 - stH;
+      // Yeşil futbol/spor sahası
+      this.drawDiamond(ctx, iso.x, topY + 2, bw * 0.72, bd * 0.72, '#16a34a', '#ffffff', 1.2);
+      // Stadyum projektör direkleri
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.6;
+      [[-bw * 0.38, -2], [bw * 0.38, -2], [0, -bd * 0.42]].forEach(([ox, oy]) => {
+        ctx.beginPath();
+        ctx.moveTo(iso.x + ox, topY + oy);
+        ctx.lineTo(iso.x + ox, topY + oy - 14);
+        ctx.stroke();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(iso.x + ox, topY + oy - 15, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      topY -= 16;
+    } else if (def.arch === 'mall') {
+      // Modern alışveriş merkezi (Einkaufszentrum): geniş cam atriyum + parlak tavan ışıklığı
+      this.drawIsoBox(ctx, iso.x, iso.y + 6, bw + 6, bd + 4, baseH * 0.85, '#f8fafc', '#cbd5e1', '#0369a1');
+      this.drawGlassFacade(ctx, iso.x, iso.y + 6, bw + 6, bd + 4, baseH * 0.78, tier + 1, 4, '#38bdf8', true);
+      topY = iso.y + 6 - baseH * 0.85;
+      // Cam tavan atriyumu + turuncu-altın tabela bandı
+      this.drawIsoBox(ctx, iso.x, topY + 1, bw * 0.54, bd * 0.54, 7, '#7dd3fc', '#0284c7', '#e0f2fe', 'rgba(15,23,42,0.2)');
+      this.drawIsoBox(ctx, iso.x + 14, iso.y + 3, 20, 8, 5, '#f59e0b', '#b45309', '#fde047', null);
+      topY -= 10;
     } else if (def.arch === 'station') {
       this.drawIsoBox(ctx, iso.x, iso.y + 6, bw + 4, bd + 2, baseH * 0.72, '#f1f5f9', '#94a3b8', '#475569');
       this.drawGlassFacade(ctx, iso.x, iso.y + 6, bw + 4, bd + 2, baseH * 0.65, 2, 4, '#38bdf8', false);
