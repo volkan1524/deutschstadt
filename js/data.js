@@ -20,10 +20,10 @@ export const LEVEL_REQS = {
 export const BUILDINGS = [
   {
     id: 'baeckerei',
-    name: 'Bäckerei',
-    article: 'die',
+    name: 'Restaurant',
+    article: 'das',
     level: 'A1',
-    theme: 'Essen, Trinken & Einkauf',
+    theme: 'Essen, Trinken & Restaurant',
     cost: 0,
     buildCost: 250,
     managerCost: 450,
