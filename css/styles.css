@@ -664,3 +664,56 @@ html, body {
   .stat-pill { padding: 5px 8px; }
   .stat-val { font-size: 14px; }
 }
+
+
+/* Yönetici Canlı Ekran Mesajları (Üst / Orta / Alt konumları) */
+.admin-msg-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(4px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  z-index: 95;
+}
+.admin-msg-card {
+  width: 100%;
+  max-width: 390px;
+  background: linear-gradient(155deg, rgba(30, 41, 59, 0.98), rgba(15, 23, 42, 0.98));
+  border: 1.5px solid rgba(245, 158, 11, 0.72);
+  border-radius: 18px;
+  padding: 20px;
+  text-align: center;
+  color: #f8fafc;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.6);
+  animation: adminCenterPop 0.22s ease-out;
+}
+.admin-msg-banner {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 440px);
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.97), rgba(15, 23, 42, 0.97));
+  border: 1.5px solid rgba(245, 158, 11, 0.72);
+  border-radius: 14px;
+  padding: 12px 14px;
+  color: #f8fafc;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: adminPop 0.22s ease-out;
+}
+.admin-msg-banner.pos-top { top: 74px; }
+.admin-msg-banner.pos-bottom { bottom: 88px; }
+@keyframes adminPop {
+  from { opacity: 0; transform: translateX(-50%) scale(0.94); }
+  to { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+@keyframes adminCenterPop {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}

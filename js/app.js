@@ -5,6 +5,7 @@ import { GameStore } from './state.js';
 import { CityRenderer } from './cityRenderer.js';
 import { renderMiniGameSession } from './minigames.js';
 import { renderHangmanGame } from './hangman.js';
+import { pollAdminCommands, syncPlayerToCloud } from './cloud.js';
 import {
   SFX,
   getActiveGermanVoiceLabel,
@@ -74,6 +75,7 @@ function closeModal() {
   modalBackdrop.classList.add('hidden');
   modalBody.innerHTML = '';
   modalActive = false;
+  if (store.state.playerName) syncPlayerToCloud(store, { force: true });
   if (!store.paused) {
     playMusicTrack(store.isBoostActive() ? 'boost' : 'city');
   }
@@ -135,11 +137,119 @@ store.subscribe(updateHUD);
 updateHUD();
 
 if (store.offlineEarnings > 0) {
-  showToast(`🌙 Sen yokken müdürlerin +${store.offlineEarnings} € kazandı!`);
+  showToast(`🌙 Sen yokken müdürlerin (en fazla 2 dk) +${store.offlineEarnings} € kazandı!`);
 }
+
+// Arka plan sekme koruması: Sekme arka plandayken en fazla 2 dk (120 sn) üretim sürer, sonra donar
+let hiddenSince = document.hidden ? Date.now() : null;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenSince = Date.now();
+  } else {
+    hiddenSince = null;
+  }
+});
+
+// İlk açılışta takma ad yoksa tek kutuluk basit isim ekranı (mail/şifre yok!)
+function openNicknamePrompt(canCancel = false) {
+  openModal('👋 DeutschStadt\'a Hoş Geldin!', 'Mail veya şifre gerekmez — sadece bir takma ad seç.');
+  modalBody.innerHTML = `
+    <div class="card">
+      <label for="nick-input" style="display:block; font-size:12px; color:var(--muted); margin-bottom:6px;">Takma Adın</label>
+      <input id="nick-input" type="text" maxlength="24" placeholder="Örn: Volkan, Zeynep..." value="${(store.state.playerName || '').replace(/"/g, '&quot;')}" style="width:100%; padding:11px 12px; border-radius:10px; border:1px solid rgba(148,163,184,0.35); background:rgba(15,23,42,0.7); color:#f8fafc; font-size:15px;" />
+      <div id="nick-err" class="hidden" style="color:#fca5a5; font-size:12px; margin-top:6px;">Lütfen en az 2 harfli bir takma ad yaz.</div>
+    </div>
+    <button id="nick-save-btn" class="btn btn-primary btn-full">Kaydet ve Devam Et</button>
+    ${canCancel ? '<button id="nick-cancel-btn" class="btn btn-ghost btn-full">Vazgeç</button>' : ''}
+  `;
+  const inp = modalBody.querySelector('#nick-input');
+  const err = modalBody.querySelector('#nick-err');
+  const saveNick = () => {
+    const val = inp.value.trim();
+    if (val.length < 2) {
+      err.classList.remove('hidden');
+      return;
+    }
+    store.state.playerName = val.slice(0, 24);
+    store.notify();
+    syncPlayerToCloud(store, { force: true });
+    showToast(`👋 Hoş geldin, ${store.state.playerName}!`);
+    closeModal();
+  };
+  modalBody.querySelector('#nick-save-btn').onclick = saveNick;
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveNick(); });
+  const cancelBtn = modalBody.querySelector('#nick-cancel-btn');
+  if (cancelBtn) cancelBtn.onclick = () => openStatsModal();
+  setTimeout(() => inp.focus(), 80);
+}
+
+if (!store.state.playerName) {
+  setTimeout(() => openNicknamePrompt(false), 350);
+} else {
+  syncPlayerToCloud(store, { force: true });
+}
+
+function showAdminMessage({ message, position = 'center', moneyNote = '' }) {
+  if (!message && !moneyNote) return;
+  SFX.boost();
+
+  const safeMsg = (message || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const safeMoney = (moneyNote || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+  if (position === 'center') {
+    const ov = document.createElement('div');
+    ov.className = 'admin-msg-overlay';
+    ov.innerHTML = `
+      <div class="admin-msg-card">
+        <div style="font-size:28px; margin-bottom:6px;">📢</div>
+        <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:#fbbf24; font-weight:800;">Yönetici Mesajı</div>
+        ${safeMsg ? `<div style="font-size:16px; font-weight:700; margin:10px 0; line-height:1.45;">${safeMsg}</div>` : ''}
+        ${safeMoney ? `<div style="display:inline-block; margin:6px 0 12px; padding:6px 12px; border-radius:999px; background:rgba(34,197,94,0.18); border:1px solid rgba(34,197,94,0.45); color:#86efac; font-weight:800; font-size:13px;">💰 ${safeMoney}</div>` : ''}
+        <button class="btn btn-primary btn-full" style="margin-top:8px;">Tamam</button>
+      </div>
+    `;
+    const close = () => ov.remove();
+    ov.querySelector('button').onclick = close;
+    ov.onclick = (e) => { if (e.target === ov) close(); };
+    document.body.appendChild(ov);
+    return;
+  }
+
+  const banner = document.createElement('div');
+  banner.className = `admin-msg-banner ${position === 'bottom' ? 'pos-bottom' : 'pos-top'}`;
+  banner.innerHTML = `
+    <div style="text-align:left; flex:1;">
+      <div style="font-size:11px; color:#fbbf24; font-weight:800;">📢 Yönetici Mesajı ${safeMoney ? `· 💰 ${safeMoney}` : ''}</div>
+      ${safeMsg ? `<div style="font-size:14px; font-weight:600; margin-top:3px; line-height:1.35;">${safeMsg}</div>` : ''}
+    </div>
+    <button class="icon-btn" style="width:30px; height:30px; font-size:13px; flex-shrink:0;">✕</button>
+  `;
+  const close = () => banner.remove();
+  banner.querySelector('button').onclick = close;
+  document.body.appendChild(banner);
+  setTimeout(close, 9000);
+}
+
+// Her 45 saniyede bir aktif oyuncuyu sessizce Firebase'e senkronize et
+setInterval(() => {
+  if (!document.hidden && !store.paused && store.state.playerName) {
+    syncPlayerToCloud(store);
+  }
+}, 45000);
+
+// Her 8 saniyede bir yöneticiden gelen para/mesaj komutlarını kontrol et
+setTimeout(() => pollAdminCommands(store, showAdminMessage), 1200);
+setInterval(() => {
+  if (!document.hidden) {
+    pollAdminCommands(store, showAdminMessage);
+  }
+}, 8000);
 
 // 1-second Economy & Decay Simulation Loop (modal açıkken verim düşmesi otomatik donar!)
 setInterval(() => {
+  if (document.hidden && hiddenSince && (Date.now() - hiddenSince >= 120000)) {
+    return;
+  }
   const events = store.tick(1, { freezeDecay: modalActive });
   events.forEach((ev) => renderer.spawnFloatingText(ev.plotId, ev.text));
 }, 1000);
@@ -620,6 +730,13 @@ function openStatsModal() {
 
   openModal('📊 Öğrenme & Şehir İstatistikleri', `Seviye: ${store.getCurrentLevel()} · Toplam Kazanç: ${Math.floor(store.state.totalEarned)} €`);
   modalBody.innerHTML = `
+    <div class="card row" style="font-size:13px;">
+      <div>
+        <div style="font-size:11px; color:var(--muted);">Oyuncu Takma Adı</div>
+        <strong>👤 ${store.state.playerName || 'Belirlenmedi'}</strong>
+      </div>
+      <button id="btn-change-nick" class="btn btn-ghost" style="min-height:34px; padding:4px 12px; font-size:12px;">✏️ Değiştir</button>
+    </div>
     ${nextLvl ? `
       <div class="card" style="font-size:12px;">
         <div class="row" style="margin-bottom:6px;">
@@ -648,6 +765,11 @@ function openStatsModal() {
     </div>
     <button id="btn-reset-save" class="btn btn-ghost btn-full" style="color:#fca5a5;">Kayıtlı Oyunu Sıfırla</button>
   `;
+
+  const changeNickBtn = modalBody.querySelector('#btn-change-nick');
+  if (changeNickBtn) {
+    changeNickBtn.onclick = () => openNicknamePrompt(true);
+  }
 
   let confirmReset = false;
   const resetBtn = modalBody.querySelector('#btn-reset-save');

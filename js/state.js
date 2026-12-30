@@ -1,6 +1,7 @@
 // DeutschStadt — Oyun Durumu, Ekonomi, Müdür Verim Düşmesi, Hata Havuzu & Kayıt Sistemi
 
 import { BUILDINGS, CITY_PLOTS, LEVEL_ORDER, LEVEL_REQS, QUEST_TEMPLATES, getBuildingDef } from './data.js';
+import { generatePlayerId } from './cloud.js';
 
 const STORAGE_KEY = 'deutschstadt_save_v1';
 
@@ -21,6 +22,9 @@ export function createInitialState() {
   });
 
   return {
+    playerId: generatePlayerId(),
+    playerName: '',
+    joinedAt: Date.now(),
     money: 50,
     totalEarned: 50,
     placed, // plotId -> building instance
@@ -81,7 +85,10 @@ export class GameStore {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return createInitialState();
       const parsed = JSON.parse(raw);
-      return { ...createInitialState(), ...parsed };
+      const merged = { ...createInitialState(), ...parsed };
+      if (!merged.playerId) merged.playerId = generatePlayerId();
+      if (!merged.joinedAt) merged.joinedAt = Date.now();
+      return merged;
     } catch {
       return createInitialState();
     }
@@ -103,7 +110,8 @@ export class GameStore {
 
   applyOfflineProgress() {
     const now = Date.now();
-    const elapsedSec = Math.min(3600 * 4, Math.max(0, Math.floor((now - (this.state.lastSavedAt || now)) / 1000)));
+    // Çevrimdışı / kapalıyken en fazla 2 dakika (120 sn) pasif gelir birikir, sonra durur
+    const elapsedSec = Math.min(120, Math.max(0, Math.floor((now - (this.state.lastSavedAt || now)) / 1000)));
     if (elapsedSec < 5) return 0;
 
     let earned = 0;

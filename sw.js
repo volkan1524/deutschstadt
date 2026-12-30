@@ -1,4 +1,4 @@
-const CACHE_NAME = 'deutschstadt-v24';
+const CACHE_NAME = 'deutschstadt-v27';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './icons/icon.svg',
   './js/app.js',
   './js/audio.js',
+  './js/cloud.js',
   './js/cityRenderer.js',
   './js/data.js',
   './js/vocabExtra.js',
