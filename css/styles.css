@@ -717,3 +717,74 @@ html, body {
   from { opacity: 0; transform: scale(0.92); }
   to { opacity: 1; transform: scale(1); }
 }
+
+
+/* Yeni Soru Tipleri: Dinle & Bul, Cümle Boşluk (Lückentext), 4'lü Eşleştirme (Paar-Match) */
+.listen-hero-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 24px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(56, 189, 248, 0.65);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(37, 99, 235, 0.28));
+  color: #f8fafc;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  margin: 10px 0 6px;
+  box-shadow: 0 8px 24px rgba(14, 165, 233, 0.22);
+  transition: transform 0.12s ease;
+}
+.listen-hero-btn:active { transform: scale(0.96); }
+.cloze-blank {
+  display: inline-block;
+  min-width: 78px;
+  padding: 1px 8px;
+  border-bottom: 2.5px dashed #38bdf8;
+  color: #38bdf8;
+  font-weight: 800;
+  margin: 0 2px;
+}
+.match-board {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0;
+}
+.match-col {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.match-tile {
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.68);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  word-break: break-word;
+}
+.match-tile.selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.2);
+  transform: scale(1.02);
+}
+.match-tile.matched {
+  border-color: rgba(34, 197, 94, 0.65);
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  opacity: 0.72;
+  cursor: default;
+}
+.match-tile.wrong-flash {
+  border-color: #ef4444;
+  background: rgba(239, 68, 68, 0.26);
+}
