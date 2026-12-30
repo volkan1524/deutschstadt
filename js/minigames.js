@@ -1,7 +1,7 @@
 // DeutschStadt — 3 Temel Kelime Mini Oyunu + Her Cevapta Detaylı Öğretici Açıklama + Karışık Seviye Modu
 
 import { ARTICLE_COLORS, BUILDINGS, LEVEL_ORDER, getAllWords, getBuildingDef } from './data.js';
-import { SFX, speakGerman } from './audio.js';
+import { SFX, preloadLevelPack, speakGerman } from './audio.js';
 import { getEtymologyExplanation, getLevelGuidance, getVerbForms } from './etymology.js';
 
 const TYPE_LABELS = {
@@ -120,6 +120,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
   const activePool = isWeakMode ? weakWords : (isMixed ? levelWords : buildingWords);
 
   const levelIdx = def ? LEVEL_ORDER.indexOf(def.level) : store.getCurrentLevelIndex();
+  if (def && def.level) preloadLevelPack(def.level);
   const hasVerbsInPool = activePool.some((w) => ['verb', 'reflexive', 'prep_verb'].includes(w.type));
   const allowVerbTense = levelIdx >= 1 && hasVerbsInPool; // A2 ve üstü
 
@@ -632,9 +633,22 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
       <div id="mg-feedback" class="hidden"></div>
     `;
 
-    const playTarget = () => speakGerman(word.german, word.id, { bare: Boolean(word.article) });
-    container.querySelector('#mg-listen-play').onclick = playTarget;
-    setTimeout(playTarget, 180);
+    const listenBtn = container.querySelector('#mg-listen-play');
+    const playTarget = () => {
+      speakGerman(word.german, word.id, {
+        bare: Boolean(word.article),
+        onState: (st) => {
+          if (!listenBtn) return;
+          if (st === 'loading') listenBtn.textContent = '⏳ Ses Yükleniyor...';
+          else if (st === 'playing') listenBtn.textContent = '🔊 Çalıyor...';
+          else if (st === 'muted') listenBtn.textContent = '🔇 Ses Kapalı (🔊 menüsünden aç)';
+          else if (st === 'blocked') listenBtn.textContent = '🔊 Dinlemek İçin Dokun';
+          else listenBtn.textContent = '🔊 Kelimeyi Tekrar Dinle';
+        }
+      });
+    };
+    listenBtn.onclick = playTarget;
+    setTimeout(playTarget, 120);
 
     container.querySelectorAll('.art-btn').forEach((btn) => {
       btn.onclick = () => {

@@ -259,6 +259,12 @@ async function resolveWordAudioUrl(wordId, bare) {
   return `./audio/${bare ? 'tts_bare' : 'tts'}/${wordId}.wav`;
 }
 
+export function preloadLevelPack(level) {
+  if (!level) return;
+  loadPackIndex();
+  loadLevelPack(level);
+}
+
 // İlk seviyeyi (A1) sessizce önceden ısıt
 if (typeof window !== 'undefined') {
   setTimeout(() => {
@@ -267,8 +273,11 @@ if (typeof window !== 'undefined') {
   }, 1500);
 }
 
-export function speakGerman(text, explicitId = null, { bare = false } = {}) {
-  if (!soundEnabled || sfxVolume <= 0 || !text || typeof window === 'undefined') return;
+export function speakGerman(text, explicitId = null, { bare = false, onState = null } = {}) {
+  if (!soundEnabled || sfxVolume <= 0 || !text || typeof window === 'undefined') {
+    if (onState) onState('muted');
+    return;
+  }
   const clean = text.replace(/\s*\(.*?\)/g, '').trim();
   if (!clean) return;
 
@@ -276,28 +285,43 @@ export function speakGerman(text, explicitId = null, { bare = false } = {}) {
   const wordId = explicitId || ttsWordLookup.get(clean.toLowerCase()) || null;
 
   if (wordId) {
-    resolveWordAudioUrl(wordId, bare).then((url) => {
+    const cacheKey = bare ? `${wordId}_bare` : wordId;
+    const playUrl = (url) => {
       try {
-        if (ttsAudio) {
-          ttsAudio.pause();
-          ttsAudio = null;
-        }
-        const a = new Audio(url);
-        a.volume = Math.max(0, Math.min(1, sfxVolume));
-        ttsAudio = a;
+        if (!ttsAudio) ttsAudio = new Audio();
+        ttsAudio.pause();
+        ttsAudio.src = url;
+        ttsAudio.currentTime = 0;
+        ttsAudio.volume = Math.max(0, Math.min(1, sfxVolume));
         duckMusic(true);
-        a.onended = () => duckMusic(false);
-        a.onerror = () => {
+        if (onState) onState('playing');
+        ttsAudio.onended = () => {
           duckMusic(false);
+          if (onState) onState('done');
+        };
+        ttsAudio.onerror = () => {
+          duckMusic(false);
+          if (onState) onState('error');
           speakWithBrowserGermanVoice(clean);
         };
-        a.play().catch(() => {
+        ttsAudio.play().catch(() => {
           duckMusic(false);
+          if (onState) onState('blocked');
         });
       } catch {
         duckMusic(false);
+        if (onState) onState('error');
       }
-    });
+    };
+
+    // Zaten önbellekteyse SENKRON (0ms) çal — iOS Safari gesture kilidine asla takılmaz!
+    if (blobUrlCache.has(cacheKey)) {
+      playUrl(blobUrlCache.get(cacheKey));
+      return;
+    }
+
+    if (onState) onState('loading');
+    resolveWordAudioUrl(wordId, bare).then((url) => playUrl(url));
     return;
   }
 
