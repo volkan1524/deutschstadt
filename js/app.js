@@ -295,7 +295,7 @@ document.getElementById('btn-stats').onclick = () => openStatsModal();
 // 1. Build Drawer
 function openBuildMenu(plotId) {
   const built = store.getBuiltBuildingIds();
-  openModal('Yeni Bina İnşa Et', `Seçili Parsel: ${plotId.toUpperCase()} · Bakiye: ${Math.floor(store.state.money)} €`);
+  openModal('Yeni Bina İnşa Et', `Seçili Parsel: ${plotId.toUpperCase()} · Bakiye: ${Math.floor(store.state.money).toLocaleString('tr-TR')} €`);
 
   const available = BUILDINGS
     .filter((b) => !built.has(b.id))
@@ -340,8 +340,8 @@ function openBuildMenu(plotId) {
               : (b.isHangman ? 'Seviyene göre Adam Asmaca + 2x Gelir Boost' : `Çalışma: +${b.workReward}€ · Müdür Pasif: +${b.basePassive}€/sn`)}
           </div>
         </div>
-        <button class="btn ${levelUnlocked && canAfford ? 'btn-primary' : 'btn-ghost'}" ${levelUnlocked && canAfford ? '' : 'disabled'}>
-          ${levelUnlocked ? `${b.buildCost} €` : '🔒'}
+        <button class="btn ${levelUnlocked && canAfford ? 'btn-primary' : 'btn-ghost'}" ${levelUnlocked && canAfford ? '' : 'disabled'} style="white-space:nowrap;">
+          ${levelUnlocked ? `${b.buildCost.toLocaleString('tr-TR')} €` : `🔒 ${b.buildCost.toLocaleString('tr-TR')} €`}
         </button>
       </div>
     `;
@@ -423,13 +423,13 @@ function openBuildingInspector(plotId) {
 
     ${!inst.hasManager ? `
       <button id="act-manager" class="btn btn-success btn-full" ${(store.state.money < def.managerCost || inst.mastery < def.managerMinMastery) ? 'disabled' : ''}>
-        👔 Müdür Kirala (${def.managerCost} € · Min ${def.managerMinMastery} ustalık)
+        👔 Müdür Kirala (${def.managerCost.toLocaleString('tr-TR')} € · Min ${def.managerMinMastery} ustalık)
       </button>
     ` : ''}
 
     ${inst.tier < 3 ? `
       <button id="act-upgrade" class="btn btn-ghost btn-full" ${store.state.money < upgCost ? 'disabled' : ''}>
-        ⬆️ Binayı Yükselt Lv.${inst.tier + 1} (${upgCost} € · Yeni Mimari & +65% Gelir)
+        ⬆️ Binayı Yükselt Lv.${inst.tier + 1} (${upgCost.toLocaleString('tr-TR')} € · Yeni Mimari & +65% Gelir)
       </button>
     ` : `<div class="card" style="text-align:center; font-size:12px; color:var(--gold);">⭐ Maksimum Mimari Seviye (Lv.3)</div>`}
   `;
@@ -728,7 +728,7 @@ function openStatsModal() {
           ) / 3) * 100)))
     : 100;
 
-  openModal('📊 Öğrenme & Şehir İstatistikleri', `Seviye: ${store.getCurrentLevel()} · Toplam Kazanç: ${Math.floor(store.state.totalEarned)} €`);
+  openModal('📊 Öğrenme & Şehir İstatistikleri', `Seviye: ${store.getCurrentLevel()} · Toplam Kazanç: ${Math.floor(store.state.totalEarned).toLocaleString('tr-TR')} €`);
   modalBody.innerHTML = `
     <div class="card row" style="font-size:13px;">
       <div>
@@ -782,8 +782,9 @@ function openStatsModal() {
       return;
     }
     store.reset();
-    showToast('Oyun sıfırlandı.');
-    closeModal();
+    try { localStorage.removeItem('deutschstadt_save_v1'); } catch {}
+    showToast('Oyun sıfırlandı, yeniden yükleniyor...');
+    setTimeout(() => location.reload(), 250);
   };
 }
 

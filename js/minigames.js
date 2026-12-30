@@ -399,7 +399,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
           round += 1;
           renderNext();
         };
-        fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        requestAnimationFrame(() => fb.scrollIntoView({ behavior: 'smooth', block: 'end' }));
       };
     });
   }
@@ -732,7 +732,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
           b.onclick = () => speakGerman(b.dataset.say, b.dataset.id);
         });
         fb.querySelector('#mg-next').onclick = () => { round += 1; renderNext(); };
-        fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        requestAnimationFrame(() => fb.scrollIntoView({ behavior: 'smooth', block: 'end' }));
       };
     });
   }
@@ -861,7 +861,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
           b.onclick = () => speakGerman(b.dataset.say, b.dataset.id);
         });
         fb.querySelector('#mg-next').onclick = () => { round += 1; renderNext(); };
-        fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        requestAnimationFrame(() => fb.scrollIntoView({ behavior: 'smooth', block: 'end' }));
       };
     });
   }
@@ -992,7 +992,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
             b.onclick = () => speakGerman(b.dataset.say, b.dataset.id);
           });
           fb.querySelector('#mg-next').onclick = () => { round += 1; renderNext(); };
-          fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          requestAnimationFrame(() => fb.scrollIntoView({ behavior: 'smooth', block: 'end' }));
         }
       } else {
         SFX.wrong();
@@ -1162,7 +1162,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
         if (forms.prat.includes(' ') && !forms.prat.includes('sich')) {
           rules.push('• <strong>Ayrılabilen ön ek (trennbar):</strong> Präteritum\'da ön ek cümle sonuna gider, Perfekt\'te ise <strong>-ge-</strong> ön ek ile kök arasına girer.');
         } else if (baseNoSich.endsWith('ieren') || /^(be|ver|er|ent|emp|ge|zer)/.test(baseNoSich)) {
-          rules.push('• <strong>ge- almaz:</strong> Ayrılmaz ön ekli (be-/ver-/er-...) veya <em>-ieren</em> ile biten fiiller Partizip II\'de başına <strong>ge-</strong> ALMAZ.');
+          rules.push('• <strong>ge- almaz:</strong> Ayrılmaz ön ekli (be-/ver-/er-/ge-/ent-...) veya <em>-ieren</em> ile biten fiiller Partizip II\'de başına ikinci bir <strong>ge-</strong> ALMAZ.');
         }
 
         const userLevel = store.getCurrentLevel();
@@ -1187,7 +1187,7 @@ export function renderMiniGameSession({ container, store, plotId, mode = 'work',
         `;
         fb.querySelector('#mg-fb-tts').onclick = () => speakGerman(word.german, word.id);
         fb.querySelector('#mg-next').onclick = () => { round += 1; renderNext(); };
-        fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        requestAnimationFrame(() => fb.scrollIntoView({ behavior: 'smooth', block: 'end' }));
       };
     });
   }

@@ -125,6 +125,11 @@ const CURATED_ETYMOLOGY = {
 
   // B1 Stripclub / Nachtleben & Reeperbahn
   // A2 Sportstadion & Einkaufszentrum (Netzwerk Neu A2)
+  verlieren: '"ver-" (kayıp/uzaklaşma ön eki) + eski Cermen "*-leusan" (çözmek/ayırmak, İng. "lose" ile aynı kök) → "kaybetmek". (Öz Cermen köklüdür, Latince "-ieren" eki değildir.)',
+  Rucksack: '"Rücken" (sırt) + "Sack" (çuval/torba) → "sırt çantası". (İngilizceye de Almancadan birebir geçmiştir.)',
+  Trainer: 'İngilizce "to train" (eğitmek/çalıştırmak; Latince "trahere"=çekmek kökünden) → "antrenör / çalıştırıcı".',
+  häufig: '"Haufen" (yığın/çokluk) + "-ig" sıfat eki → "yığınla / sık sık".',
+  geschehen: '"ge-" (ayrılmaz ön ek — bu yüzden Perfekt\'te ikinci bir ge- almaz!) + eski Cermen "*skehanan" (aniden ortaya çıkmak) → "olmak / meydana gelmek".',
   Sportverein: '"Sport" + "Verein" (birlik/dernek, "ein"=bir kökünden) → "spor kulübü".',
   Mannschaft: '"Mann" (kişi/insan) + "-schaft" (topluluk eki) → "ekip / takım". "-schaft" alan tüm isimler "die" alır.',
   Wettkampf: '"Wette" (iddia/yarış) + "Kampf" (mücadele) → "müsabaka / yarışma".',
@@ -214,7 +219,7 @@ export function getEtymologyExplanation(word, level = 'A1') {
     notes.push(`"-schaft" topluluk veya durum bildiren isim ekidir ve daima "die" artikeli alır.`);
   } else if (clean.endsWith('chen') || clean.endsWith('lein')) {
     notes.push(`"-chen / -lein" küçültme ekidir ve daima "das" artikeli alır.`);
-  } else if (clean.endsWith('ieren')) {
+  } else if (clean.endsWith('ieren') && !['verlieren', 'frieren', 'erfrieren'].includes(clean.toLowerCase())) {
     notes.push(`"-ieren" eki Latince veya Fransızca kökenli fiilleri Almancaya uyarlar (Perfekt halinde "ge-" almaz).`);
   }
 
@@ -384,17 +389,17 @@ export function getEtymologyExplanation(word, level = 'A1') {
 export function getLevelGuidance(word, userLevel = 'A1') {
   if (userLevel === 'A1') {
     if (word.article) {
-      return `A1 İpucu: Bu kelimeyi tek başına "${word.german}" değil, mutlaka artikeliyle "${word.article} ${word.german}" şeklinde blok olarak ezberle.`;
+      return `Bu kelimeyi tek başına "${word.german}" değil, mutlaka artikeliyle "${word.article} ${word.german}" şeklinde blok olarak ezberle.`;
     }
-    return `A1 İpucu: Günlük kısa cümlelerde bu kelimeyi özne + fiil sırasıyla sesli kurmaya çalış.`;
+    return `Günlük kısa cümlelerde bu kelimeyi özne + fiil sırasıyla sesli kurmaya çalış.`;
   }
   if (userLevel === 'A2') {
-    return `A2 İpucu: Günlük deneyimlerini anlatırken bu kelimeyi Perfekt (geçmiş zaman) ve "weil / dass" yan cümleleriyle birlikte kullanmaya çalış.`;
+    return `Günlük deneyimlerini anlatırken bu kelimeyi Perfekt (geçmiş zaman) ve "weil / dass" yan cümleleriyle birlikte kullanmaya çalış.`;
   }
   if (userLevel === 'B1') {
-    return `B1 İpucu: Konuşma ve yazmada (Stufenprüfung) bu ifadeyi "weil / obwohl / deshalb" gibi bağlaçlarla yan cümle içinde kullanabilirsin.`;
+    return `Konuşma ve yazmada (Stufenprüfung) bu ifadeyi "weil / obwohl / deshalb" gibi bağlaçlarla yan cümle içinde kullanabilirsin.`;
   }
-  return `B2/TestDaF İpucu: Sınavda (SA/MA) tekdüze basit kelimeler yerine bu ifadeyi kullanmak dil puanını (Wortschatz) doğrudan yükseltir.`;
+  return `Sınavda (SA/MA) tekdüze basit kelimeler yerine bu ifadeyi kullanmak dil puanını (Wortschatz) doğrudan yükseltir.`;
 }
 
 // Almanca Fiil Zamanları (Präteritum & Perfekt) — Güçlü/Düzensiz/sein-yardımcılı Fiiller + Akıllı Düzenli Çekim

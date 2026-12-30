@@ -788,3 +788,25 @@ html, body {
   border-color: #ef4444;
   background: rgba(239, 68, 68, 0.26);
 }
+
+
+/* Devre dışı buton kontrastı ve koyu kaydırma çubuğu cilası */
+.btn:disabled {
+  opacity: 0.46;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+}
+.modal-body {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+.modal-body::-webkit-scrollbar {
+  width: 6px;
+}
+.modal-body::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 999px;
+}
+.modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
